@@ -208,26 +208,33 @@ static int32_t bv_tension(uint32_t role, uint32_t m)
     return te < 0 ? 0 : te > 100 ? 100 : te;
 }
 
-/* the Ü melting into the creature: both as soft fields (the Ü: the logo blurred, build/gen boot_field; the
+/* the Ü melting into the creature: both as soft fields (the Ü: the boot logo, four samples a pixel; the
  * creature: 1.5 - distance / its radius there), mixed by the morph (smoothstep of p, 0..16), drawn in three levels
  * (halo, body, core) whose colours go from the Ü's white to the chord's colour c. p 0: the Ü alone */
+#define BV_FIELD 68                              /* the Ü in the view: px */
+/* the boot logo (boot_logo.h, BOOT_LOGO_W px) at (x, y) of a 2 BV_FIELD px grid: 0..15 */
+static uint32_t bv_logo_at(int32_t x, int32_t y)
+{
+    uint32_t mx = (uint32_t)x * BOOT_LOGO_W / (2u * BV_FIELD), my = (uint32_t)y * BOOT_LOGO_H / (2u * BV_FIELD);
+    uint8_t b;
+    if (mx >= BOOT_LOGO_W || my >= BOOT_LOGO_H) return 0;
+    b = boot_logo[my * ((BOOT_LOGO_W + 1u) / 2u) + mx / 2u];
+    return mx & 1u ? b & 15u : b >> 4;
+}
 static void bv_morph_draw(int32_t r0, uint32_t m, int32_t te, uint32_t f, uint32_t p, uint16_t c, uint16_t bg)
 {
     int32_t q = (int32_t)p * 16, e = q * q * (768 - 2 * q) / 65536;   /* 0..256, eased */
-    int32_t x, y, lx0 = BV_CX - (int32_t)BOOT_FIELD_W / 2, ly0 = BV_CY - (int32_t)BOOT_FIELD_H / 2 +
-                                                                 bv_sin((int32_t)(f / 3u)) * 2 / 1024;
-    uint32_t rw = (BOOT_FIELD_W + 1u) / 2u;
+    int32_t x, y, lx0 = BV_CX - BV_FIELD / 2, ly0 = BV_CY - BV_FIELD / 2 + bv_sin((int32_t)(f / 3u)) * 2 / 1024;
     uint16_t cc = ux_mix(T_TEXT, c, e * 100 / 256), halo = ux_mix(bg, cc, 22 * e / 256);
     uint16_t body = ux_mix(bg, cc, 100 - 38 * e / 256), core = cc;
-    int32_t ext = e ? 58 : (int32_t)BOOT_FIELD_W / 2 + 2;
+    int32_t ext = e ? 58 : BV_FIELD / 2 + 2;
     for (y = BV_CY - ext; y <= BV_CY + ext; y++) {
         if (y < 0 || y >= graph_h) continue;
         for (x = BV_CX - ext; x <= BV_CX + ext; x++) {
             int32_t L = 0, B = 0, F, lx = x - lx0, ly = y - ly0;
-            if (lx >= 0 && ly >= 0 && lx < (int32_t)BOOT_FIELD_W && ly < (int32_t)BOOT_FIELD_H) {
-                uint32_t b = boot_field[(uint32_t)ly * rw + (uint32_t)lx / 2u];
-                L = (int32_t)((lx & 1) ? b & 15u : b >> 4) * 256 / 15;
-            }
+            if (lx >= 0 && ly >= 0 && lx < BV_FIELD && ly < BV_FIELD)   /* the logo, softened: four samples */
+                L = (int32_t)(bv_logo_at(lx * 2, ly * 2) + bv_logo_at(lx * 2 + 1, ly * 2) + bv_logo_at(lx * 2, ly * 2 + 1) +
+                              bv_logo_at(lx * 2 + 1, ly * 2 + 1)) * 256 / 60;
             if (e) {
                 int32_t dx = x - BV_CX, dy = y - BV_CY;
                 int32_t d16 = (int32_t)bv_isqrt((uint32_t)(dx * dx + dy * dy) * 256u);
