@@ -1166,7 +1166,7 @@ async function editorFm6() {
     for (let i = 0; i < F6.SIZE; i++) inrange &&= i >= F6.NAME ? v[i] >= 32 && v[i] <= 126 : v[i] <= F6.max(i);
   }
   ok(inrange, "FM6: any 128 bytes unpack into range");
-  const voices = F6.FACTORY_PK.map((pk) => F6.unpack(pk));
+  const voices = F6.FACTORY_PK.slice(0, 24).map((pk) => F6.unpack(pk));   // (Melodee's F1..F24)
   const bank = F6.bankSysex(voices), one = F6.singleSysex(voices[3]);
   ok(bank.length === 4104 && bank[0] === 0xF0 && bank[3] === 9 && bank[4103] === 0xF7 && one.length === 163 && one[5] === 0x1B,
     "FM6: a 32-voice bank SysEx is 4104 bytes, a single voice 163");
@@ -1204,9 +1204,9 @@ async function editorFm6() {
   [...m.access.inputs.values()][0].onmidimessage = (e) => link.receive(e.data);
   const rq = (x) => link.request(x), C = E.CMD;
   const info = E.parse[C.INFO](await rq(E.req.info()));
-  ok(info.fm6 && info.fm6.factory === 24 && info.fm6.bank === 0, "FM6: INFO tag (24 factory, no patch bank)");
+  ok(info.fm6 && info.fm6.factory === 36 && info.fm6.bank === 0, "FM6: INFO tag (36 factory: Melodee's 24, BRÜMA's 12; no patch bank)");
   const list = E.parse[C.FM6_LIST](await rq(E.req.fm6List()));
-  ok(list.slots.length === 24 && list.slots[0].name === "TINE EP" && list.slots[9].name === "BRASS SECT", "FM6: factory voice list");
+  ok(list.slots.length === 36 && list.slots[0].name === "TINE EP" && list.slots[9].name === "BRASS SECT" && list.slots[24].name === "DAISY EP", "FM6: factory voice list");
   let p = E.parse[C.FM6_PUT](await rq(E.req.fm6Put(1,4,F6.INIT_PK)));
   ok(p.rc === 3, "FM6: retired bank writes report no bank");
   const mine = F6.setName(F6.factory(2), "my bass");

@@ -121,6 +121,113 @@ PATCHES = [
         fb=0, lpms=0)),
 ]
 
+# BRÜMA's own patches (appended after F24 so the factory's numbers stay): after Rusowsky's lo-fi bedroom pop (a
+# warbling electric piano, a tape flute, jazzy DX chords, a round bass, a glassy pluck, a toy bell) and ambient
+# (slow pads, air, bells, a drone, an octave shimmer, dusty keys). Their DTUN macro (eng_fm6.c FM6_PRESETS) adds
+# the carriers' chorus. LFO wave 4 = sine, 0 = triangle.
+BRUMA = [
+    ("DAISY EP", voice("DAISY EP", 5, [
+        op(r=(90, 30, 22, 58), l=(99, 80, 0, 0), ol=97, kvs=3, rs=2),
+        op(r=(92, 45, 30, 70), l=(99, 70, 0, 0), ol=52, kvs=6, rs=2),
+        op(r=(90, 24, 20, 50), l=(99, 90, 0, 0), ol=86, det=9, kvs=2, rs=2),
+        op(r=(95, 60, 38, 60), l=(99, 55, 0, 0), ol=58, fc=14, kvs=6, rs=3),
+        op(r=(90, 28, 20, 55), l=(99, 88, 0, 0), ol=74, det=5, kvs=1),
+        op(r=(92, 40, 30, 60), l=(99, 75, 0, 0), ol=40, kvs=3)],
+        fb=2, lfs=27, lfd=0, lpmd=7, lfw=4, lpms=3)),
+    ("TAPE FLUTE", voice("TAPE FLUTE", 5, [
+        op(r=(62, 40, 30, 46), l=(99, 94, 90, 0), ol=96, kvs=1),
+        op(r=(70, 40, 30, 46), l=(90, 80, 75, 0), ol=42, kvs=3),
+        op(r=(60, 40, 30, 46), l=(99, 92, 88, 0), ol=82, det=10, kvs=1),
+        op(r=(70, 40, 30, 46), l=(85, 70, 65, 0), ol=30, fc=2, kvs=2),
+        op(r=(66, 50, 30, 46), l=(99, 70, 60, 0), ol=50, fc=1),
+        op(r=(80, 60, 40, 50), l=(99, 60, 50, 0), ol=44, fc=7)],
+        fb=7, lfs=33, lfd=45, lpmd=10, lfw=4, lpms=4)),
+    ("JAZZ DX", voice("JAZZ DX", 5, [
+        op(r=(95, 35, 25, 60), l=(99, 82, 0, 0), ol=96, kvs=2, rs=2),
+        op(r=(95, 50, 30, 66), l=(99, 70, 0, 0), ol=62, kvs=5, rs=2),
+        op(r=(95, 35, 25, 60), l=(99, 82, 0, 0), ol=90, det=3, kvs=2, rs=2),
+        op(r=(96, 55, 35, 66), l=(99, 60, 0, 0), ol=52, fc=3, kvs=5, rs=3),
+        op(r=(95, 35, 25, 60), l=(99, 82, 0, 0), ol=84, det=11, kvs=2),
+        op(r=(96, 50, 30, 66), l=(99, 60, 0, 0), ol=48, fc=1, kvs=4)],
+        fb=3, lfs=40, lfd=0, lpmd=4, lfw=4, lpms=2)),
+    ("BEDROOM BS", voice("BEDROOM BS", 5, [
+        op(r=(99, 38, 30, 70), l=(99, 88, 74, 0), ol=99, kvs=2),
+        op(r=(99, 55, 35, 70), l=(99, 70, 48, 0), ol=72, kvs=5),
+        op(r=(99, 40, 30, 70), l=(99, 86, 70, 0), ol=88, fc=0, kvs=1),
+        op(r=(99, 60, 40, 70), l=(99, 55, 30, 0), ol=56, fc=1, kvs=4),
+        op(ol=0),
+        op(ol=0)],
+        fb=0, lpms=0)),
+    ("HYPER PLK", voice("HYPER PLK", 5, [
+        op(r=(99, 55, 35, 58), l=(99, 50, 0, 0), ol=96, kvs=3, rs=3),
+        op(r=(99, 72, 45, 60), l=(99, 30, 0, 0), ol=70, fc=4, kvs=5, rs=3),
+        op(r=(99, 58, 35, 58), l=(99, 50, 0, 0), ol=90, fc=2, det=10, kvs=3, rs=3),
+        op(r=(99, 75, 45, 60), l=(99, 25, 0, 0), ol=64, fc=7, kvs=5, rs=3),
+        op(r=(99, 55, 35, 58), l=(99, 45, 0, 0), ol=84, det=4, kvs=2),
+        op(r=(99, 70, 45, 60), l=(99, 30, 0, 0), ol=60, fc=3, kvs=4)],
+        fb=4, lpms=0)),
+    ("TOY BELL", voice("TOY BELL", 5, [
+        op(r=(99, 48, 30, 40), l=(99, 50, 0, 0), ol=94, kvs=2, rs=2),
+        op(r=(99, 62, 40, 45), l=(99, 40, 0, 0), ol=72, fc=3, ff=50, kvs=4, rs=2),
+        op(r=(99, 52, 30, 40), l=(99, 45, 0, 0), ol=80, fc=4, kvs=2, rs=2),
+        op(r=(99, 70, 45, 45), l=(99, 30, 0, 0), ol=58, fc=7, kvs=4, rs=3),
+        op(ol=0),
+        op(ol=0)],
+        fb=0, lfs=45, lpmd=2, lfw=4, lpms=1)),
+    ("MIST PAD", voice("MIST PAD", 5, [
+        op(r=(24, 20, 30, 18), l=(99, 94, 90, 0), ol=92, det=5),
+        op(r=(20, 18, 25, 18), l=(80, 85, 75, 0), ol=48, kvs=1),
+        op(r=(22, 20, 30, 18), l=(99, 94, 90, 0), ol=90, det=10),
+        op(r=(18, 16, 25, 18), l=(75, 85, 80, 0), ol=44, fc=2, kvs=1),
+        op(r=(26, 20, 30, 18), l=(99, 92, 88, 0), ol=78, fc=2, det=7),
+        op(r=(20, 18, 25, 18), l=(70, 80, 75, 0), ol=36, fc=1)],
+        fb=2, lfs=14, lfd=0, lpmd=5, lfw=4, lpms=2)),
+    ("GLASS AIR", voice("GLASS AIR", 5, [
+        op(r=(30, 25, 30, 20), l=(99, 92, 88, 0), ol=88, fc=2, det=6),
+        op(r=(26, 22, 30, 20), l=(80, 75, 70, 0), ol=34, fc=5, kvs=1),
+        op(r=(32, 25, 30, 20), l=(99, 92, 88, 0), ol=80, fc=4, det=9),
+        op(r=(26, 22, 30, 20), l=(75, 70, 65, 0), ol=30, fc=7, kvs=1),
+        op(r=(28, 25, 30, 20), l=(99, 90, 86, 0), ol=82, fc=1, det=7),
+        op(r=(30, 25, 30, 20), l=(85, 80, 70, 0), ol=40, fc=13)],
+        fb=6, lfs=18, lpmd=4, lamd=6, lfw=4, lpms=2)),
+    ("SLOW BELLS", voice("SLOW BELLS", 5, [
+        op(r=(80, 22, 18, 24), l=(99, 70, 0, 0), ol=94, kvs=1),
+        op(r=(80, 26, 20, 26), l=(99, 60, 0, 0), ol=70, fc=3, ff=50, kvs=2),
+        op(r=(78, 20, 16, 22), l=(99, 72, 0, 0), ol=86, fc=2, det=9, kvs=1),
+        op(r=(80, 28, 20, 26), l=(99, 55, 0, 0), ol=64, fc=5, ff=40, kvs=2),
+        op(r=(76, 20, 16, 22), l=(99, 70, 0, 0), ol=80, det=5),
+        op(r=(80, 30, 22, 26), l=(99, 50, 0, 0), ol=56, fc=7)],
+        fb=0, lfs=20, lpmd=3, lfw=4, lpms=2)),
+    ("DRONE", voice("DRONE", 32, [
+        op(r=(18, 99, 99, 16), l=(99, 99, 99, 0), ol=88, det=6, ams=1),
+        op(r=(16, 99, 99, 16), l=(99, 99, 99, 0), ol=84, det=8, ams=1),
+        op(r=(18, 99, 99, 16), l=(99, 99, 99, 0), ol=78, fc=2, det=7),
+        op(r=(14, 99, 99, 16), l=(99, 99, 99, 0), ol=72, fc=3, det=5, ams=2),
+        op(r=(16, 99, 99, 16), l=(99, 99, 99, 0), ol=70, fc=0, det=9),
+        op(r=(18, 99, 99, 16), l=(99, 99, 99, 0), ol=60, fc=4, det=7, ams=2)],
+        fb=0, lfs=8, lamd=18, lpmd=2, lfw=0, lpms=1)),
+    ("SHIMMER", voice("SHIMMER", 5, [
+        op(r=(34, 24, 30, 20), l=(99, 92, 88, 0), ol=90, det=6),
+        op(r=(30, 22, 30, 20), l=(80, 75, 70, 0), ol=40, fc=1),
+        op(r=(36, 24, 30, 20), l=(99, 90, 86, 0), ol=82, fc=2, det=9),
+        op(r=(30, 22, 30, 20), l=(80, 70, 65, 0), ol=36, fc=2),
+        op(r=(38, 24, 30, 20), l=(99, 88, 84, 0), ol=72, fc=4, det=5),
+        op(r=(30, 22, 30, 20), l=(80, 70, 65, 0), ol=30, fc=4)],
+        fb=3, lfs=22, lpmd=5, lfw=4, lpms=2)),
+    ("DUST KEYS", voice("DUST KEYS", 5, [
+        op(r=(88, 28, 20, 40), l=(99, 78, 0, 0), ol=96, kvs=3, rs=2),
+        op(r=(90, 40, 28, 50), l=(99, 65, 0, 0), ol=48, kvs=6, rs=2),
+        op(r=(88, 24, 18, 40), l=(99, 85, 0, 0), ol=86, det=11, kvs=2, rs=2),
+        op(r=(92, 55, 35, 50), l=(99, 50, 0, 0), ol=52, fc=14, kvs=6, rs=3),
+        op(r=(88, 26, 18, 40), l=(99, 85, 0, 0), ol=72, det=3, kvs=1),
+        op(r=(90, 40, 28, 50), l=(99, 70, 0, 0), ol=36, kvs=3)],
+        fb=2, lfs=22, lfd=0, lpmd=13, lfw=0, lpms=4)),
+]
+# their presets' DTUN (the carriers' chorus, eng_fm6.c) and MONO, in BRUMA's order
+BRUMA_DTUN = [26, 20, 18, 0, 10, 0, 44, 36, 14, 30, 34, 30]
+BRUMA_MONO = [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0]
+assert len(BRUMA_DTUN) == len(BRUMA_MONO) == len(BRUMA) and all(len(n) <= 10 for n, _ in BRUMA)
+
 
 def c_rows(b):
     return ",\n".join("     " + ", ".join(f"{x:3d}" for x in b[i:i + 16]) for i in range(0, len(b), 16))
@@ -135,8 +242,15 @@ def main(path):
     for name, v in PATCHES:
         L += [f"    {{/* {name} */", c_rows(pack(v)) + "},"]
     L += ["};"]
+    L += [f"#define FM6_NBRUMA {len(BRUMA)}", f"static const uint8_t FM6_BRUMA[{len(BRUMA)}][128] MELODEE_RES = {{"]
+    for name, v in BRUMA:
+        L += [f"    {{/* {name} */", c_rows(pack(v)) + "},"]
+    L += ["};", "#define FM6_BRUMA_PRESETS \\"]
+    L += [f'    {{"{name}", {{0, 0, 0, 0, 0, 0, {dt}, 0}}, {{0, 0, 127, 0}}, 0, {mo}}}, \\'
+          for (name, _), dt, mo in zip(BRUMA, BRUMA_DTUN, BRUMA_MONO)]
+    L += [""]
     Path(path).write_text("\n".join(L) + "\n")
-    print(f"fm6 patches: {len(PATCHES)} -> {path}")
+    print(f"fm6 patches: {len(PATCHES)} + BRUMA {len(BRUMA)} -> {path}")
 
 
 def js():

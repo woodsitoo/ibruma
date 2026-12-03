@@ -586,21 +586,21 @@ static int scale_chord_mode(void)
     reset();
     t->p[P_CHRD] = CH_SCALE; t->p[P_VOIC] = VC_CLOSE;                /* C major */
     key_down(K_D4);
-    bad += check("SCALE: D4 is ii (Dm)", gated_is(t, (const uint8_t[]){62, 65, 69, 0}));
+    bad += check("SCALE: D4 plays its own root, ii (Dm)", gated_is(t, (const uint8_t[]){62, 65, 69, 0}));
     key_up(K_D4);
-    t->p[P_SCALE] = 2; t->p[P_ROOT] = 9;                              /* A minor: C4 = A (i), D4 = B (ii dim) */
-    key_down(K_C4);
-    bad += check("  A minor: C4 is the tonic, Am (A C E)", gated_is(t, (const uint8_t[]){57, 60, 64, 0}) ||
-                 gated_is(t, (const uint8_t[]){69, 72, 76, 0}));
-    key_up(K_C4);
-    t->p[P_SCALE] = 1; t->p[P_ROOT] = 0;                              /* back to C major */
-    key_down(K_C4 + 1u);                                              /* C#4: C with its scale 7th (B): Cmaj7 */
-    bad += check("  a black key: the degree below with its scale 7th (C#4: Cmaj7)",
-                 gated_is(t, (const uint8_t[]){60, 64, 67, 71, 0}));
+    key_down(K_C4 + 1u);
+    bad += check("  C#4 (outside C major): silent", !ngated(t) && kb_note[K_C4 + 1u] == KB_SILENT);
     key_up(K_C4 + 1u);
-    key_down(K_C4 + 8u);                                              /* G#4: G7 (the scale's F) */
-    bad += check("  G#4: G7 (G B D F), not Gmaj7", gated_is(t, (const uint8_t[]){67, 71, 74, 77, 0}));
-    key_up(K_C4 + 8u);
+    bad += check("  lights: only the keys in the scale (D4 lit, C#4 dark)",
+                 play_key_led(t, K_D4) == KL_DIM && play_key_led(t, K_C4 + 1u) == KL_OFF && play_key_led(t, K_E4) == KL_DIM);
+    t->p[P_SCALE] = 2; t->p[P_ROOT] = 9;                              /* A minor: A4 (key 16) the tonic */
+    key_down(16u);
+    bad += check("  A minor: A4 plays Am (A C E)", gated_is(t, (const uint8_t[]){69, 72, 76, 0}));
+    key_up(16u);
+    t->p[P_SCALE] = 1; t->p[P_ROOT] = 0;                              /* back to C major */
+    key_down(K_G3); key_down(K_C4 + 7u);                              /* m7 + G4: G7 (the scale's F) */
+    bad += check("  m7 on G: G7 (G B D F)", gated_is(t, (const uint8_t[]){67, 71, 74, 77, 0}));
+    key_up(K_C4 + 7u); key_up(K_G3);
     key_down(K_AS3);                                                  /* MAJ on D: not in C major */
     key_down(K_D4);
     bad += check("  MAJ on D (F# outside the scale): still Dm", gated_is(t, (const uint8_t[]){62, 65, 69, 0}));

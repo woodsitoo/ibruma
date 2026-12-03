@@ -11,9 +11,9 @@
  * and B plays Bdim. Extensions (white keys) stack on any type: 6 (+9 st), m7 (+10), M7 (+11), 9 (+14). DIM + 6 =
  * dim7, DIM + m7 = m7b5. A chord keeps at most CHORD_MAX (4) notes: with more, the fifth goes first, then the 6.
  *
- * SCALE: every chord stays in the track's scale (ROOT, SCALE). The white keys from C4 walk its degrees (C4 the
- * tonic: I, D4 ii, ... as QNT WHITE), a black key plays the degree below it with its seventh from the scale. The
- * chord keys only do what the scale allows on that degree: a type whose third and fifth are both in the scale
+ * SCALE: every chord stays in the track's scale (ROOT, SCALE). The keys from C4 keep their own notes; only those in
+ * the scale play (and light: Key Mode's look), the others are silent and dark. The chord keys only do what the
+ * scale allows on that root: a type whose third and fifth are both in the scale
  * replaces the degree's triad (SUS: sus4 when the fourth is a perfect one in the scale, else sus2), an extension
  * is added only when its note is in the scale; anything else changes nothing, and its key's light is dark
  * (chord_scale_avail). So in C major on D: MIN, m7, 9, SUS (sus4 and sus2) and 6 sound, MAJ, DIM and M7 do not.
@@ -24,7 +24,7 @@
 #define CSEL_N 7u
 enum { CSEL_6, CSEL_DIM, CSEL_M7, CSEL_MIN, CSEL_MAJ7, CSEL_MAJ, CSEL_9 };
 static uint8_t chord_sel;                 /* the chord keys held (bit: CSEL_*) */
-static uint8_t chord_sev;                 /* SCALE: the root key now going down is black (its scale seventh added) */
+static uint8_t chord_sev;                 /* 1: add the scale's seventh to the next chord built (none sets it now) */
 static uint32_t kb_csel;                  /* the keys pressed as chord keys: their release is the selection's */
 
 static int chord_keys_on(const track_t *t)
@@ -36,14 +36,14 @@ static int chord_scale_on(const track_t *t) { return t->p[P_CHRD] == CH_SCALE &&
 static void chord_keys_down(uint32_t k) { kb_csel |= 1u << k; chord_sel |= (uint8_t)(1u << k); }
 static void chord_keys_up(uint32_t k) { kb_csel &= ~(1u << k); chord_sel &= (uint8_t)~(1u << k); }
 
-/* SCALE: root key k's note (the white keys the degrees from C4 = ROOT, a black key the white below it), or ~0u when
- * the track is not in SCALE (kb_map then maps the key as usual); KB_SILENT outside 0..127 */
+/* SCALE: root key k's note (its own, with the octave buttons and TRN) when it is in the scale, KB_SILENT when it
+ * is not (it neither sounds nor lights); ~0u when the track is not in SCALE (kb_map then maps the key as usual) */
 static uint32_t chord_scale_key(const track_t *t, uint32_t k)
 {
-    static const int8_t WHITE_DEG[12] = {0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6};   /* a black key: the white below */
-    int32_t n = 53 + (int32_t)k;
+    int32_t n = 53 + (int32_t)k + 12 * input_octave(t) + t->p[P_TRANS];
     if (k < CSEL_N || !chord_scale_on(t)) return ~0u;
-    return scale_degree_map(t, WHITE_DEG[n % 12] + (n / 12 - 5) * 7, 12 * input_octave(t), 1);
+    if (n < 0 || n > 127 || !((scale_mask(t) >> (uint32_t)((n - t->p[P_ROOT] + 1200) % 12)) & 1u)) return KB_SILENT;
+    return (uint32_t)n;
 }
 
 /* x semitones above root are in the track's scale */

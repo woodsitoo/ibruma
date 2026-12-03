@@ -40,7 +40,7 @@ typedef struct {
 #include "eng_fm6_rom.h"         /* FM6_ROM[FM6_NROM]: F9.. */
 
 #define ENGI_FM6 12u             /* engines.c ENGINES[] (append-only) */
-#define FM6_NFAC (FM6_NFACTORY + FM6_NROM)        /* F1..F24: the factory patches */
+#define FM6_NFAC (FM6_NFACTORY + FM6_NROM + FM6_NBRUMA)   /* F1..F24: the factory patches; then BRÜMA's */
 #define FM6_PACKED 128u
 #define FM6_ON_ALL 0x3Fu
 
@@ -180,6 +180,10 @@ static void fm6_factory(uint32_t k, uint8_t *pk)
     if (!RES_OK()) { memcpy(pk, FM6_INIT, FM6_PACKED); return; }   /* (res.c: the factory voices not installed) */
     if (k < FM6_NFACTORY) {
         memcpy(pk, FM6_FACTORY[k], FM6_PACKED);
+        return;
+    }
+    if (k >= FM6_NFACTORY + FM6_NROM) {                 /* BRÜMA's own (tools/gen_fm6_patches.py BRUMA) */
+        memcpy(pk, FM6_BRUMA[(k - FM6_NFACTORY - FM6_NROM) % FM6_NBRUMA], FM6_PACKED);
         return;
     }
     fm6_rom_patch(&FM6_ROM[(k - FM6_NFACTORY) % FM6_NROM], v);
@@ -1205,6 +1209,7 @@ static const preset_t FM6_PRESETS[] = {
     FM6_PR("STEEL DRUM", 0),
     FM6_PR("SAW BASS", 1),
     FM6_PR("TUBULAR", 0),
+    FM6_BRUMA_PRESETS                                   /* BRÜMA's: lo-fi bedroom pop and ambient */
     FM6_PR("INIT VOICE", 0),          /* the DX7's init voice, dry (after F24: the stores keep the
                                                          * factory's numbers) */
 };

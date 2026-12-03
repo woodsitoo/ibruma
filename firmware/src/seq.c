@@ -160,7 +160,7 @@ static uint32_t kb_map(const track_t *t, uint32_t k)
     uint32_t sk;
     if (e->keys && (n = e->keys(t, k)) >= 0)           /* the engine's own key map (GM kit, slices) */
         return (uint32_t)n;
-    if ((sk = chord_scale_key(t, k)) != ~0u)          /* CHRD SCALE: the white keys the scale's degrees */
+    if ((sk = chord_scale_key(t, k)) != ~0u)          /* CHRD SCALE: only the keys in the scale play */
         return sk;
     n = 53 + (int32_t)k;
     if (t->p[P_QUANT] == Q_SNAP) {                     /* SNAP: every key, rounded down to the scale */
@@ -755,9 +755,7 @@ static void key_chord_tone(uint32_t k, track_t *t)
 static void key_on(uint32_t k, track_t *t)
 {
     uint32_t n;
-    chord_sev = (uint8_t)(chord_scale_on(t) && key_black(k));   /* SCALE: a black key adds the scale's 7th */
     n = chord_build(t, kb_note[k], kb_chord[k]);
-    chord_sev = 0;
     n = chord_strum_begin(t, kb_chord[k], n, &kb_strum[k], 100);
     kb_chn[k] = 0;
     /* Publish pending work after the first tone: input_on may start transport. */
@@ -790,9 +788,7 @@ static void key_revoice(uint32_t k, track_t *t)
     uint32_t n, no = kb_chn[k], i, j, mc = trk_midi_ch(trk_index(t));
     if ((kb_strum_pending >> k) & 1u) return;
     for (i = 0; i < no; i++) old[i] = kb_chord[k][i];
-    chord_sev = (uint8_t)(chord_scale_on(t) && key_black(k));
     n = chord_build(t, kb_note[k], nw);
-    chord_sev = 0;
     kb_chn[k] = 0;                                      /* (the key owns nothing while the lists change) */
     for (i = 0; i < n; i++) kb_chord[k][i] = nw[i];
     for (i = 0; i < no; i++) {                          /* tones it no longer has: off, unless held elsewhere */

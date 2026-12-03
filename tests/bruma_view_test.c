@@ -35,8 +35,8 @@ int main(int argc, char **argv)
     int bad = 0;
     static uint16_t a[240 * 240], b0[240 * 240];
     track_t *t;
-    /* the progression: keys from F3 (0); C4 7, D4 9, F4 12, G4 14, G#4 15, A4 16, B4 18; chord keys G3 2 (m7) */
-    static const struct { uint8_t key, sel; } PROG[] = {{7, 0}, {16, 0}, {12, 0}, {15, 0}, {7, 0}, {9, 2}, {14, 0}, {18, 0}, {7, 0}};
+    /* the progression: keys from F3 (0); C4 7, D4 9, F4 12, G4 14, A4 16, B4 18; chord keys G3 2 (m7) */
+    static const struct { uint8_t key, sel; } PROG[] = {{7, 0}, {16, 0}, {12, 0}, {14, 2}, {7, 0}, {9, 2}, {14, 0}, {18, 0}, {7, 0}};
     bv_dir = argc > 1 ? argv[1] : 0;
     ui_power_on();
     t = &trk[0];
