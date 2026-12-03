@@ -443,7 +443,9 @@ static void stage_rec_paint(int32_t ox, int32_t oy, int32_t w, int32_t h, int32_
 
 static void stage_row(uint32_t k)
 {
-    static const char *const AM[7] = {"ARP", "ARP UP", "ARP DOWN", "ARP UP-DOWN", "ARP RANDOM", "ARP ORDER", "REPEAT"};
+    static const char *const AM[18] = {"ARP", "ARP UP", "ARP DOWN", "ARP UP-DOWN", "ARP RANDOM", "ARP ORDER", "REPEAT",
+                                       "ALBERTI", "WALTZ", "BROKEN", "CASCADE", "GALLOP", "SKIP", "LADDER", "DRIVE",
+                                       "SYNCOPATE", "BALLAD", "HARP"};
     const track_t *t = &trk[k];
     uint32_t sel = k == song.sel, mute = t->p[P_MUTE] != 0u, arm = (song.rec >> k) & 1u, len = (uint32_t)t->p[P_SLEN];
     uint32_t lv = stage_rec_lv(k);
@@ -516,7 +518,7 @@ static void stage_row(uint32_t k)
     }
     more[0] = 0;
     if (wide) {                                         /* one track: what plays besides, on lines of its own */
-        if (t->p[P_AMODE]) { str_cpy(more + str_len(more), "  ", 3); str_cpy(more + str_len(more), AM[clamp(t->p[P_AMODE], 0, 6)], 12); }
+        if (t->p[P_AMODE]) { str_cpy(more + str_len(more), "  ", 3); str_cpy(more + str_len(more), AM[clamp(t->p[P_AMODE], 0, 17)], 12); }
         if (t->p[P_AHOLD]) str_cpy(more + str_len(more), "  HOLD", 8);
         if (t->p[P_CHRD]) { str_cpy(more + str_len(more), "  ", 3); str_cpy(more + str_len(more), N_CHRD[clamp(t->p[P_CHRD], 0, (int32_t)NELEM(N_CHRD) - 1)], 8); }
         if (more[0])

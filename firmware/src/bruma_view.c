@@ -11,6 +11,8 @@
  *                 when tense. Extensions: a seventh a nucleus circling inside, a 9 a halo ring, a 6 ripples.
  *   the orbit     the scale's chords as small beings on an ellipse round it (one per degree, I at the top, each in
  *                 its triad's colour); the creature's own degree is a ring.
+ *   the arp       its sounding note a white spark on the creature's rim, at the note's place in the octave (the
+ *                 root at the top, clockwise), so it hops round the chord as the arp or a pattern plays.
  *   the words     while a chord sounds: its name at the top left, its degree as a numeral at the top right.
  *   the threads   from the creature to the chords it leads to (I -> IV V vi, ii -> V vii, iii -> vi IV, IV -> V I ii,
  *                 V -> I vi, vi -> ii IV, vii -> I iii), sparks running along them, the strongest the thickest;
@@ -253,6 +255,8 @@ static void graph_bruma(const track_t *t)
     }
     for (i = 0; i < NVOICE; i++)                              /* something sounding on the track: the creature */
         sounding |= t->v[i].active && t->v[i].gate;
+    for (i = 0; i < 4u; i++) sounding |= live_held[k][i] != 0u;   /* (a MIDI track has no voices: its notes held) */
+    sounding |= t->nheld != 0u || t->arp_note != 0u;          /* the arp's chord, latched too */
     if (!cv_top) {                                            /* (once a frame: the first band) */
         if (sounding && bv_morph < 16u) bv_morph = (uint8_t)(bv_morph + 2u > 16u ? 16u : bv_morph + 2u);
         if (!sounding && bv_morph) bv_morph = (uint8_t)(bv_morph - 1u);
@@ -313,6 +317,11 @@ static void graph_bruma(const track_t *t)
     bv_blob(BV_CX, BV_CY, r0 * 120 / 100, m, te, f, ux_mix(bg, c, 22));
     bv_blob(BV_CX, BV_CY, r0, m, te, f, ux_mix(bg, c, 62));
     bv_blob(BV_CX, BV_CY, r0 * 70 / 100, m, te, f, c);
+    if (t->arp_note && t->p[P_AMODE]) {                       /* the arp's note: a spark on the rim, at its pitch */
+        int32_t a = (int32_t)((t->arp_note + 1200u - (uint32_t)root) % 12u) * 256 / 12 - 64;
+        int32_t rr = bv_radius(a, m, te, f, r0) * 118 / 100;
+        cv_disc(BV_CX + bv_c(a) * rr / 16 / 1024, BV_CY + bv_s(a) * rr / 16 / 1024, 11, T_TEXT, 0);
+    }
     if (((m >> 10) & 1u || (m >> 11) & 1u) && p == 16u) {     /* a seventh: a nucleus circling inside */
         int32_t a = (int32_t)(f * (uint32_t)(1 + te / 30) / 2u);
         cv_disc(BV_CX + bv_cos(a) * r0 / 16 * 5 / 10 / 1024, BV_CY + bv_sin(a) * r0 / 16 * 4 / 10 / 1024, 9,

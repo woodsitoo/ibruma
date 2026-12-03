@@ -51,6 +51,8 @@ jobs:
           build/host/boot_splash_test
           cc -O1 -w -Ibuild/gen -Ifirmware/src -o build/host/bruma_view_test tests/bruma_view_test.c -lm
           build/host/bruma_view_test
+          cc -O1 -w -Ibuild/gen -Ifirmware/src -o build/host/bruma_arp_test tests/bruma_arp_test.c -lm
+          build/host/bruma_arp_test
           cc -O2 -ffp-contract=off -w -Ibuild/gen -Ifirmware/src -o build/host/bruma_presets_demo tests/bruma_presets_demo.c -lm
           build/host/bruma_presets_demo
       - name: Package

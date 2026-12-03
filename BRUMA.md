@@ -15,6 +15,10 @@ What BRÜMA adds (SCL > CHORD, CHRD):
   grey blue, diminished dark red, ...), moving with its tension, the chord's name and degree over it while it sounds;
   at rest the Ü of the logo, which melts into the creature; the scale's chords orbit it, threads
   with running sparks lead to the chords it wants to go to, a trail comes from the chord before.
+- **ARP patterns** (after ChoralRoot's PERF): ARP MODE ALBRT (Alberti), WALTZ, BROKN, CSCD (cascade), GALOP, SKIP,
+  LADDR, DRIVE, SYNC (syncopated), BALLD (ballad) over the held chord, with accents; HARP runs three octaves. The
+  chord view shows the sounding arp note as a spark on the creature's rim. On a MIDI Track (5..8) the arp goes out
+  over USB MIDI, to play an instrument on a computer (`tests/bruma_arp_test.c`).
 - **FM6 presets F25..F36**: lo-fi bedroom pop (DAISY EP, TAPE FLUTE, JAZZ DX, BEDROOM BS, HYPER PLK, TOY BELL)
   and ambient (MIST PAD, GLASS AIR, SLOW BELLS, DRONE, SHIMMER, DUST KEYS); `tests/bruma_presets_demo.c` plays them.
 - **The power-on splash**: the Bruma logo rising out of a mist, the BRÜMA wordmark, a progress bar.

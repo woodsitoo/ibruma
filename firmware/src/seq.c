@@ -282,6 +282,36 @@ static volatile uint16_t seq_loops[NTRK];
 static volatile uint16_t seq_pend[NTRK];          /* a bit a bank (NPAT) */
 static volatile uint8_t seq_hush;
 static const step_t SEQ_HUSH_STEP = {.time = ST_REST};
+/* BRÜMA: the arp's patterns (after ChoralRoot's PERF): figures over the held chord's notes, low to high. A step is a
+ * chord tone (its index; past the chord's last, up an octave), an octave shift and a velocity; idx -1 is a rest.
+ * HARP runs up over three octaves. Modes 7.. of P_AMODE (params.c N_AMODE); one note at a time, as the arp. */
+enum { ARP_FIG0 = 7, ARP_HARP = 17 };
+typedef struct { int8_t idx, oct; uint8_t vel; } arp_fig_t;
+#define AF_R {-1, 0, 0}
+static const arp_fig_t ARP_FIGS[10][8] = {
+    {{0, 0, 110}, {2, 0, 80}, {1, 0, 90}, {2, 0, 80}, {0, 0, 105}, {2, 0, 80}, {1, 0, 90}, {2, 0, 80}},   /* ALBERTI */
+    {{0, -1, 115}, {1, 0, 80}, {2, 0, 80}, {0, -1, 110}, {1, 0, 80}, {2, 0, 80}, AF_R, AF_R},             /* WALTZ (6) */
+    {{0, 0, 110}, {1, 0, 85}, {2, 0, 90}, {3, 0, 95}, {2, 0, 85}, {1, 0, 85}, AF_R, AF_R},                /* BROKEN (6) */
+    {{3, 1, 110}, {2, 1, 95}, {1, 1, 90}, {0, 1, 95}, {2, 0, 90}, {1, 0, 85}, {0, 0, 90}, AF_R},          /* CASCADE (7) */
+    {{0, 0, 120}, AF_R, {1, 0, 80}, {2, 0, 85}, {0, 0, 115}, AF_R, {2, 0, 80}, {1, 0, 85}},               /* GALLOP */
+    {{0, 0, 110}, {2, 0, 90}, {1, 0, 90}, {3, 0, 95}, {2, 0, 90}, {4, 0, 100}, {3, 0, 90}, {1, 0, 85}},   /* SKIP */
+    {{0, 0, 110}, {1, 0, 85}, {0, 0, 100}, {2, 0, 90}, {0, 0, 100}, {3, 0, 95}, {0, 0, 100}, {2, 0, 90}}, /* LADDER */
+    {{0, -1, 120}, {0, 0, 80}, {0, -1, 100}, {0, 0, 80}, {0, -1, 110}, {0, 0, 80}, {0, -1, 100}, {2, 0, 90}},   /* DRIVE */
+    {{0, 0, 120}, AF_R, AF_R, {2, 0, 100}, AF_R, {1, 0, 95}, AF_R, AF_R},                                 /* SYNCOPATE */
+    {{0, -1, 110}, {2, 0, 80}, {3, 0, 85}, {1, 1, 90}, {3, 0, 80}, {2, 0, 80}, AF_R, AF_R},               /* BALLAD (6) */
+};
+static const uint8_t ARP_FIG_LEN[10] = {8, 6, 6, 7, 8, 8, 8, 8, 8, 6};
+/* step k of figure f over the sorted chord list (cnt notes) -> the note (0: a rest), *vel its velocity */
+static uint32_t arp_figure(uint32_t f, uint32_t k, const uint32_t *list, uint32_t cnt, uint32_t *vel)
+{
+    const arp_fig_t *s = &ARP_FIGS[f % 10u][k % ARP_FIG_LEN[f % 10u]];
+    int32_t note;
+    if (s->idx < 0 || !cnt) return 0;
+    note = (int32_t)list[(uint32_t)s->idx % cnt] + 12 * (s->oct + (int32_t)((uint32_t)s->idx / cnt));
+    *vel = s->vel;
+    return (uint32_t)clamp(note, 1, 127);
+}
+
 static void arp_step(track_t *t, uint32_t n, uint32_t gate_n)
 {
     uint32_t period, cnt, list[64], len = 0, i, j, o;
@@ -319,7 +349,25 @@ static void arp_step(track_t *t, uint32_t n, uint32_t gate_n)
                     list[j] = list[j - 1];
                     list[j - 1] = x;
                 }
-        for (o = 0; o < (uint32_t)t->p[P_AOCT]; o++)
+        if (t->p[P_AMODE] >= ARP_FIG0 && t->p[P_AMODE] < ARP_HARP) {   /* a pattern: over the chord as held */
+            uint32_t vel = 100, note;
+            t->arp_idx++;
+            note = arp_figure((uint32_t)t->p[P_AMODE] - ARP_FIG0, t->arp_idx, list, cnt, &vel);
+            if (t->arp_note) arp_off(t);
+            if (note && (uint32_t)(rng() & 127u) <= (uint32_t)t->p[P_APROB]) {
+                t->arp_note = (uint8_t)note;
+                t->arp_off = period * (uint32_t)t->p[P_AGATE] / 128u;
+                if (rec_on(t)) rec_note(t, t->arp_note, vel);
+                trk_note_on(t, t->arp_note, vel);
+                chord_auto_observe(t, t->arp_note);
+            }
+            if (t->arp_note) {
+                if (t->arp_off <= t->arp_pos) arp_off(t);
+                else t->arp_off -= t->arp_pos;
+            }
+            continue;
+        }
+        for (o = 0; o < (t->p[P_AMODE] == ARP_HARP ? 3u : (uint32_t)t->p[P_AOCT]); o++)   /* HARP: three octaves */
             for (i = 0; i < cnt && len < 64u; i++)
                 if (micro_active(t)) {
                     uint32_t note = micro_degree_map(t, (int32_t)list[i] - 60 + (int32_t)scale_note_period(t) * (int32_t)o, 0, 1);
