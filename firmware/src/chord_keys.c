@@ -25,8 +25,6 @@ static int chord_keys_on(const track_t *t)
 static void chord_keys_down(uint32_t k) { kb_csel |= 1u << k; chord_sel |= (uint8_t)(1u << k); }
 static void chord_keys_up(uint32_t k) { kb_csel &= ~(1u << k); chord_sel &= (uint8_t)~(1u << k); }
 
-static uint32_t chord_tones(const track_t *t, uint32_t mode, int32_t *root, int32_t *iv);
-
 /* the tones of the chord the held keys choose on *root (semitones above it, ascending, iv[0] = 0) -> their
  * number (1..CHORD_MAX); with no type held *root may move down onto the scale (DIA3) */
 static uint32_t chord_keys_tones(const track_t *t, int32_t *root, int32_t *iv)
@@ -42,7 +40,7 @@ static uint32_t chord_keys_tones(const track_t *t, int32_t *root, int32_t *iv)
     else if (ma) { third = 4; fifth = 7; }
     else {                                                       /* no type: the scale's triad (DIA3) */
         int32_t d[CHORD_MAX + 1u];
-        uint32_t m = chord_tones(t, CH_DIA3, root, d);
+        uint32_t m = chord_dia_tones(t, CH_DIA3, root, d);
         third = m > 1u ? d[1] : -1;
         fifth = m > 2u ? d[2] : -1;
     }

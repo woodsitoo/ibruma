@@ -46,6 +46,29 @@ static int chord_kit(const track_t *t)
 
 #include "chord_auto.c"
 #include "chord_melody.c"
+/* the scale's triad (DIA3) or seventh (DIA7) on *root (may move down onto the scale) -> iv, their number.
+ * (Its own function: chord_keys_tones uses it too, and the stack audit allows no recursion.) */
+static uint32_t chord_dia_tones(const track_t *t, uint32_t mode, int32_t *root, int32_t *iv)
+{
+    uint32_t mask = scale_mask(t), deg[12], c = 0, at = 0, guard = 12, n = 0, i;
+    int32_t r = t->p[P_ROOT];
+    if (mask == 0xFFFu)
+        mask = SCALE_MASK[1];                       /* CHR: no key of its own, the major scale of ROOT */
+    while (guard-- && !((mask >> (uint32_t)((*root - r + 120) % 12)) & 1u))
+        (*root)--;                                  /* outside the scale: the scale note below */
+    for (i = 0; i < 12u; i++)
+        if ((mask >> i) & 1u) {
+            if (i == (uint32_t)((*root - r + 120) % 12))
+                at = c;
+            deg[c++] = i;
+        }
+    for (i = 0; i < (mode == CH_DIA7 ? 4u : 3u); i++) {   /* every other note of the scale */
+        uint32_t k = at + 2u * i;
+        iv[n++] = (int32_t)deg[k % c] + 12 * (int32_t)(k / c) - (int32_t)deg[at];
+    }
+    return n;
+}
+
 #include "chord_keys.c"
 
 /* the tones of the chord (semitones above *root, ascending, iv[0] = 0) -> their number; DIA may move *root
@@ -78,25 +101,7 @@ static uint32_t chord_tones(const track_t *t, uint32_t mode, int32_t *root, int3
             iv[n++] = CHORD_SHAPE[mode - CH_MAJ][i];
         return n;
     }
-    {
-        uint32_t mask = scale_mask(t), deg[12], c = 0, at = 0, guard = 12;
-        int32_t r = t->p[P_ROOT];
-        if (mask == 0xFFFu)
-            mask = SCALE_MASK[1];                       /* CHR: no key of its own, the major scale of ROOT */
-        while (guard-- && !((mask >> (uint32_t)((*root - r + 120) % 12)) & 1u))
-            (*root)--;                                  /* outside the scale: the scale note below */
-        for (i = 0; i < 12u; i++)
-            if ((mask >> i) & 1u) {
-                if (i == (uint32_t)((*root - r + 120) % 12))
-                    at = c;
-                deg[c++] = i;
-            }
-        for (i = 0; i < (mode == CH_DIA7 ? 4u : 3u); i++) {   /* every other note of the scale */
-            uint32_t k = at + 2u * i;
-            iv[n++] = (int32_t)deg[k % c] + 12 * (int32_t)(k / c) - (int32_t)deg[at];
-        }
-        return n;
-    }
+    return chord_dia_tones(t, mode, root, iv);
 }
 
 /* the chord on note `root` as track t plays it now -> out (ascending), the number of notes (1..CHORD_MAX);
