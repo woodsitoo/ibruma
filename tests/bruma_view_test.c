@@ -60,7 +60,7 @@ int main(int argc, char **argv)
         if (s == 3u) memcpy(a, host_screen, sizeof a);          /* G7 (V): tension */
         key_up(PROG[s].key);
         if (PROG[s].sel) key_up(PROG[s].sel);
-        bv_frames(s + 1u == NELEM(PROG) ? 30u : 6u);           /* let go: back towards the Ü */
+        bv_frames(s + 1u == NELEM(PROG) ? 40u : 6u);           /* let go: back towards the Ü */
     }
     bad += check("  let go: back to the Ü", bv_morph == 0u);
     bad += check("BRÜMA view: the last chord kept, the one before too (C after B dim)",
