@@ -13,6 +13,10 @@
  *                 its triad's colour); the creature's own degree is a ring.
  *   the arp       its sounding note a white spark on the creature's rim, at the note's place in the octave (the
  *                 root at the top, clockwise), so it hops round the chord as the arp or a pattern plays.
+ *   the next      a strip at the bottom: the chords it leads to (the strongest first, three at most), each with an
+ *                 icon of the emotion it would bring (bv_icon: a sun joy, a drop melancholy, a bolt tension, a
+ *                 crescent mystery, an arrow a pull onward, a heart tenderness, a ring open, a square power) and its
+ *                 name in its colour.
  *   the words     while a chord sounds: its name at the top left, its degree as a numeral at the top right.
  *   the threads   from the creature to the chords it leads to (I -> IV V vi, ii -> V vii, iii -> vi IV, IV -> V I ii,
  *                 V -> I vi, vi -> ii IV, vii -> I iii), sparks running along them, the strongest the thickest;
@@ -23,9 +27,9 @@
 #include "boot_logo.h"
 
 #define BV_CX 120
-#define BV_CY 62
+#define BV_CY 52
 #define BV_RX 94                                 /* the orbit */
-#define BV_RY 44
+#define BV_RY 34
 #define BV_N 40                                  /* the creature's outline: points */
 static uint8_t bv_morph;                         /* 0: the Ü, 16: the chord's creature */
 enum { BV_REST, BV_MOVE, BV_TENSE, BV_OUT };
@@ -239,6 +243,93 @@ static void bv_morph_draw(int32_t r0, uint32_t m, int32_t te, uint32_t f, uint32
     }
 }
 
+/* the emotion a chord kind carries, as bv_emotion reads it: an icon each (bv_icon) */
+enum { BK_JOY, BK_SAD, BK_TENSE, BK_MYST, BK_PULL, BK_TENDER, BK_OPEN, BK_POWER };
+static uint32_t bv_kind(uint32_t m)
+{
+    uint32_t mi = (m >> 3) & 1u, ma = (m >> 4) & 1u, b5 = (m >> 6) & 1u, p5 = (m >> 7) & 1u, s5 = (m >> 8) & 1u;
+    if (mi && b5 && !p5) return BK_TENSE;                    /* diminished */
+    if (ma && s5 && !p5) return BK_MYST;                     /* augmented */
+    if ((m >> 11) & 1u || (mi && (m >> 10) & 1u)) return BK_TENDER;   /* major 7, minor 7: tender, nostalgic */
+    if (ma && (m >> 10) & 1u) return BK_PULL;                /* dominant 7: tension that wants to resolve */
+    if (ma) return BK_JOY;
+    if (mi) return BK_SAD;
+    if ((m >> 5) & 1u || (m >> 2) & 1u) return BK_OPEN;      /* sus */
+    return BK_POWER;
+}
+/* the icon of kind k, about 12 px, centred on (x, y): a sun (joy), a drop (melancholy), a bolt (tension), a crescent
+ * (mystery), an arrow (pulling on), a heart (tenderness), a ring (open), a square (power) */
+static void bv_icon(uint32_t k, int32_t x, int32_t y, uint16_t c, uint16_t bg)
+{
+    int32_t i;
+    switch (k) {
+    case BK_JOY:
+        cv_disc(x, y, 7, c, 0);
+        for (i = 0; i < 8; i++)
+            cv_line(x + bv_cos(i * 8) * 6 / 1024, y + bv_sin(i * 8) * 6 / 1024, x + bv_cos(i * 8) * 8 / 1024,
+                    y + bv_sin(i * 8) * 8 / 1024, c);
+        break;
+    case BK_SAD:
+        cv_disc(x, y + 2, 8, c, 0);
+        for (i = 0; i < 5; i++) cv_rect(x - (4 - i) / 2, y - 5 + i, 4 - i < 1 ? 1 : (4 - i) + ((4 - i) & 1), 1, c);
+        break;
+    case BK_TENSE:
+        cv_line_t(x + 3, y - 6, x - 2, y, c, 2);
+        cv_line_t(x - 2, y, x + 2, y, c, 2);
+        cv_line_t(x + 2, y, x - 3, y + 5, c, 2);
+        break;
+    case BK_MYST:
+        cv_disc(x, y, 11, c, 0);
+        cv_disc(x + 3, y - 2, 10, bg, 0);
+        break;
+    case BK_PULL:
+        cv_line_t(x - 5, y - 1, x + 3, y - 1, c, 2);
+        cv_line_t(x + 1, y - 5, x + 5, y - 1, c, 2);
+        cv_line_t(x + 5, y - 1, x + 1, y + 3, c, 2);
+        break;
+    case BK_TENDER:
+        cv_disc(x - 3, y - 2, 7, c, 0);
+        cv_disc(x + 3, y - 2, 7, c, 0);
+        for (i = 0; i < 6; i++) cv_rect(x - 6 + i, y + i - 1, 13 - 2 * i, 1, c);
+        break;
+    case BK_OPEN:
+        cv_ring(x, y, 11, c);
+        cv_ring(x, y, 10, c);
+        break;
+    default:
+        cv_rect(x - 4, y - 4, 9, 9, c);
+        break;
+    }
+}
+/* the chords to go to next from degree d (the strongest first, at most 3): their roots and kinds */
+static uint32_t bv_suggest(const track_t *t, int32_t d, uint32_t count, uint32_t *deg)
+{
+    uint32_t next = bv_next(d < 0 ? 0 : d, count), n = 0, i;
+    if (count == 7u && ((next >> BV_FIRST[d < 0 ? 0 : d]) & 1u)) deg[n++] = BV_FIRST[d < 0 ? 0 : d];
+    for (i = 0; i < count && n < 3u; i++)
+        if (((next >> i) & 1u) && (n == 0u || deg[0] != i) && (int32_t)i != d) deg[n++] = i;
+    return n;
+}
+/* the strip under the view: an arrow, then the next chords, each its emotion's icon and its name in its colour */
+static void bv_next_strip(const track_t *t, int32_t d, uint32_t count, uint16_t bg)
+{
+    uint32_t deg[3], n = bv_suggest(t, d, count, deg), i, mask = scale_mask(t), pc, j, cnt;
+    int32_t y = graph_h - 13, x = 30;
+    cv_line_t(8, y, 16, y, ux_mix(bg, T_TEXT, 45), 1);       /* "next": a small arrow */
+    cv_line(13, y - 3, 16, y, ux_mix(bg, T_TEXT, 45));
+    cv_line(13, y + 3, 16, y, ux_mix(bg, T_TEXT, 45));
+    for (i = 0; i < n; i++, x += 70) {
+        uint32_t m = bv_deg_mask(t, deg[i]);
+        uint16_t c = bv_emotion(m);
+        char nm[12];
+        for (pc = 0, cnt = 0; pc < 12u; pc++) if (((mask >> pc) & 1u) && cnt++ == deg[i]) break;
+        j = (uint32_t)(60 + t->p[P_ROOT]) + pc;
+        chord_name(nm, j, m);
+        bv_icon(bv_kind(m), x, y, c, bg);
+        cv_free_text(x + 10, ty_y(y, TY_LB), TY_LB, nm, i ? ux_mix(bg, c, 75) : c, bg, 54);
+    }
+}
+
 static void graph_bruma(const track_t *t)
 {
     uint32_t k = trk_index(t), count, f = ui.frame, m, i, role, next, prole, sounding = 0, p;
@@ -301,14 +392,15 @@ static void graph_bruma(const track_t *t)
     }
     /* the creature: halo, body, core; breathing with the tension */
     prole = (uint32_t)(te > 60 ? 3 : te > 25 ? 2 : 1);
-    r0 = (26 + te / 12) * 16 * (1024 + bv_sin((int32_t)(f * prole / 2u)) * (int32_t)prole * 18 / 1024) / 1024;
+    r0 = (22 + te / 14) * 16 * (1024 + bv_sin((int32_t)(f * prole / 2u)) * (int32_t)prole * 18 / 1024) / 1024;
     if (p >= 8u) {                                            /* the chord's name and its degree, while it sounds */
         char nm[12], rn[8];
         chord_name(nm, (uint32_t)root, m);
         bv_roman(rn, d, m);
-        cv_text_on(12, ty_y(14, TY_TX), TY_TX, nm, T_TEXT, bg);
+        bv_icon(bv_kind(m), cv_text_on(12, ty_y(14, TY_TX), TY_TX, nm, T_TEXT, bg) + 10, 14, c, bg);
         if (rn[0]) cv_text_r(228, ty_y(14, TY_LB), TY_LB, rn, ux_mix(bg, T_TEXT, 62), bg);
     }
+    bv_next_strip(t, d, count, bg);                           /* where to go next, and what each would feel like */
     if (p < 16u) {                                            /* the Ü, or the Ü melting into the creature */
         bv_morph_draw(r0, m, te, f, p, c, bg);
         return;
