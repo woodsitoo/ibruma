@@ -152,12 +152,16 @@ static uint32_t scale_map(const track_t *t, int32_t n, int32_t offset)
     return (uint32_t)clamp(n + offset + t->p[P_TRANS], 0, 127);
 }
 
+static uint32_t chord_scale_key(const track_t *t, uint32_t k);   /* chord_keys.c: CHRD SCALE's degrees */
 static uint32_t kb_map(const track_t *t, uint32_t k)
 {
     const engine_t *e = ENGINES[eng_idx(t->eng_req)];   /* (the engine it switches to) */
     int32_t n;
+    uint32_t sk;
     if (e->keys && (n = e->keys(t, k)) >= 0)           /* the engine's own key map (GM kit, slices) */
         return (uint32_t)n;
+    if ((sk = chord_scale_key(t, k)) != ~0u)          /* CHRD SCALE: the white keys the scale's degrees */
+        return sk;
     n = 53 + (int32_t)k;
     if (t->p[P_QUANT] == Q_SNAP) {                     /* SNAP: every key, rounded down to the scale */
         if (micro_active(t)) {
@@ -750,7 +754,10 @@ static void key_chord_tone(uint32_t k, track_t *t)
 
 static void key_on(uint32_t k, track_t *t)
 {
-    uint32_t n = chord_build(t, kb_note[k], kb_chord[k]);
+    uint32_t n;
+    chord_sev = (uint8_t)(chord_scale_on(t) && key_black(k));   /* SCALE: a black key adds the scale's 7th */
+    n = chord_build(t, kb_note[k], kb_chord[k]);
+    chord_sev = 0;
     n = chord_strum_begin(t, kb_chord[k], n, &kb_strum[k], 100);
     kb_chn[k] = 0;
     /* Publish pending work after the first tone: input_on may start transport. */

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Copyright (C) 2026 iBrüma contributors */
-/* iBrüma's power-on splash (included by main.c after lcd.c; tests/boot_splash_test.c includes it with a host LCD).
+ * Copyright (C) 2026 BRÜMA contributors */
+/* BRÜMA's power-on splash (included by main.c after lcd.c; tests/boot_splash_test.c includes it with a host LCD).
  * As a classic music player starts: a black screen, the logo in white. The Bruma logo rises out of a mist
  * (a soft, rippling edge climbing from below), the wordmark fades in under it, then a thin progress bar
  * follows the start-up (boot_progress). Fixed black and white, as the crash screen, so it reads the same
@@ -61,11 +61,13 @@ static uint32_t splash_word(uint32_t wx, uint32_t wy, uint32_t f)
     return a * 17u * (f - SPLASH_WSTART) / SPLASH_WFADE;
 }
 
-static uint16_t splash_row[2][240];
+#define SPLASH_ROW_W (BOOT_LOGO_W > BOOT_WORD_W ? BOOT_LOGO_W : BOOT_WORD_W)
 
-/* a box of the frame, row by row: two row buffers, one filling while the other goes out */
+/* a box of the frame, row by row: two row buffers (on the stack: start-up only, no RAM kept), one filling while
+ * the other goes out */
 static void splash_box(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint32_t f, int logo)
 {
+    uint16_t splash_row[2][SPLASH_ROW_W];
     uint32_t r, c, b = 0;
     lcd_window(x, y, x + w - 1u, y + h - 1u);
     for (r = 0; r < h; r++, b ^= 1u) {
@@ -75,7 +77,7 @@ static void splash_box(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint32_t 
         }
         lcd_data(splash_row[b], w * 2u);       /* (waits for the other buffer's transfer first) */
     }
-    lcd_sync();
+    lcd_sync();                                /* (before the buffers leave the stack) */
 }
 
 static void boot_splash_frame(uint32_t f)

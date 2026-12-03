@@ -396,6 +396,7 @@ static void graph_scale(const track_t *t, uint16_t c)
  * C4) over the keys from the C below its lowest note (two octaves, three for a wide one): its notes THEME, its
  * root's ACCENT, the others RAISE. OFF or a kit: what to do instead */
 static void panel_note(const char *a, const char *b, const char *c);
+#include "bruma_view.c"                               /* BRÜMA: CHRD KEYS / SCALE's living view */
 static void graph_chord(const track_t *t, uint16_t c)
 {
     static const uint8_t BLACK[12] = {0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0};
@@ -405,6 +406,10 @@ static void graph_chord(const track_t *t, uint16_t c)
     uint16_t mask;
     char b[12];
     const char *cap = "LAST";
+    if (chord_keys_on(t)) {                             /* KEYS / SCALE: BRÜMA's creature, no words */
+        graph_bruma(t);
+        return;
+    }
     if (!t->p[P_CHRD]) {
         panel_note("CHORD KEYS OFF", "[K1] DIA3: IN-KEY CHORDS", 0);   /* (the title says what they are) */
         return;
@@ -778,6 +783,7 @@ static uint32_t graph_sig(int play)
         if (play) h ^= (uint32_t)(notes_play_x(t) + 1) * 31u;
     }
     if (pg->graph == GR_CHORD) {                     /* the last chord played */
+        if (chord_keys_on(t)) h ^= ui.frame / 2u;     /* (BRÜMA's view lives: every other frame) */
         h = (h ^ (chord_last[song.sel].root + 131u * chord_last[song.sel].mask)) * 16777619u;
         for (i = 0; i < CHORD_MAX; i++)
             h = (h ^ chord_last[song.sel].note[i]) * 16777619u;

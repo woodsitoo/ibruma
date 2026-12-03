@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Copyright (C) 2026 iBrüma contributors */
+ * Copyright (C) 2026 BRÜMA contributors */
 /* The power-on splash (firmware/src/boot_splash.c) on a host LCD: every pixel written lands in a 240 x 240
  * frame buffer; checks the boxes stay on the screen, the first frame is black, the last shows the whole logo
  * and wordmark, the progress bar fills; with an argument, writes each frame as DIR/splash_NN.ppm.

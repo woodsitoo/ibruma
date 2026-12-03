@@ -149,7 +149,7 @@ static void fm1_fault(const fm1_crash_t *c)
     fm1_audio_stop();
     scr_wake_now();
     lcd_fill(0, 0, 240, 240, UI_CRASH_BG);            /* fixed, outside the palettes */
-    draw_text_line(0, 10, 240, TY_TX, "iBr\xFCma crash", UI_CRASH_INK, UI_CRASH_BG, 1);   /* (large type) */
+    draw_text_line(0, 10, 240, TY_TX, "BR\xDCMA crash", UI_CRASH_INK, UI_CRASH_BG, 1);   /* (large type) */
     hexs(b, c->vec);
     draw_text_line(10, 48, 220, TY_TX, b, UI_CRASH_INK, UI_CRASH_BG, 0);
     hexs(b, c->pc);
@@ -220,7 +220,7 @@ static void fm1_main(void)
     fm1__pc_out(6,0);                         /* codec held quiet before flash and splash */
     settings_init();                           /* a readable default palette before loading flash */
     lcd_init();                                /* maintenance must be visible before any boot writes */
-    boot_splash();                             /* iBrüma: the logo out of the mist (boot_splash.c) */
+    boot_splash();                             /* BRÜMA: the logo out of the mist (boot_splash.c) */
     draw_text_line(0, 222, 240, TY_LB, MELODEE_VERSION, splash_gray(96), 0, 1);   /* (#86: the version) */
     lcd_sync();
     dsp_tables_init();                        /* the RAM lookup tables (FM6), before anything renders */

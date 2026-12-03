@@ -15,7 +15,7 @@
  * key, mchord for a MIDI note) and its release ends exactly those, so CHRD / VOIC changed while it is held
  * leave nothing hanging. A note several sources hold sounds once and ends with the last of them. */
 /* Append modes: these values are stored in songs, presets and editor files. */
-enum { CH_OFF, CH_DIA3, CH_DIA7, CH_MAJ, CH_MIN, CH_DOM7, CH_MAJ7, CH_MIN7, CH_SUS4, CH_POW, CH_AUTO, CH_MELODY, CH_KEYS };
+enum { CH_OFF, CH_DIA3, CH_DIA7, CH_MAJ, CH_MIN, CH_DOM7, CH_MAJ7, CH_MIN7, CH_SUS4, CH_POW, CH_AUTO, CH_MELODY, CH_KEYS, CH_SCALE };
 enum { VC_CLOSE, VC_OPEN, VC_INV1, VC_INV2, VC_BASS };
 #define CHORD_MAX 4u
 #define MCHORD_N 24u                     /* MIDI notes held as chords at once (more: their root alone) */
@@ -36,6 +36,7 @@ static mchord_t mchord[MCHORD_N];
 /* the last chord played per track (the CHORD page shows it): its root, notes, and the shape's tones above the
  * root (bit i = i semitones, 0..11) */
 static struct { uint8_t root, n, note[CHORD_MAX]; uint16_t mask; uint8_t gen; } chord_last[NTRK];
+static struct { uint8_t root; uint16_t mask; } chord_prev[NTRK];   /* the chord before chord_last (BRÜMA's view) */
 
 /* 1 = the track's keys are a kit: no chords */
 static int chord_kit(const track_t *t)
@@ -76,10 +77,10 @@ static uint32_t chord_dia_tones(const track_t *t, uint32_t mode, int32_t *root, 
 static uint32_t chord_tones(const track_t *t, uint32_t mode, int32_t *root, int32_t *iv)
 {
     uint32_t n = 0, i;
-    if (mode == CH_KEYS && !micro_active(t))
+    if ((mode == CH_KEYS || mode == CH_SCALE) && !micro_active(t))
         return chord_keys_tones(t, root, iv);
     if (micro_active(t)) {
-        if (mode < CH_MAJ || mode == CH_KEYS) {      /* KEYS on a microtonal scale: its triads */
+        if (mode < CH_MAJ || mode == CH_KEYS || mode == CH_SCALE) {      /* KEYS on a microtonal scale: its triads */
             n = mode == CH_DIA7 ? 4u : 3u;
             for (i = 0; i < n; i++) iv[i] = 2 * (int32_t)i;
         } else {
@@ -117,7 +118,7 @@ static uint32_t chord_make(const track_t *t, uint32_t root, uint8_t *out, int32_
     *maskp = 0;
     int automatic = mode == CH_AUTO || mode == CH_MELODY;
     if (automatic && micro_scale(t)) *maskp = 1;
-    if (!mode || mode > CH_KEYS || chord_kit(t) || (automatic && micro_scale(t))) {
+    if (!mode || mode > CH_SCALE || chord_kit(t) || (automatic && micro_scale(t))) {
         out[0] = (uint8_t)root;
         return 1;
     }
@@ -189,6 +190,10 @@ static uint32_t chord_build(track_t *t, uint32_t root, uint8_t *out)
     if (t->p[P_CHRD] == CH_AUTO && !micro_scale(t) && !chord_kit(t) && trk_vmode(t) == V_POLY)
         chord_auto_remember(t, r, mask, out, m);
     if (m > 1u || t->p[P_CHRD] == CH_MELODY) {
+        if (chord_last[k].n && (chord_last[k].root % 12u != (uint32_t)clamp(r, 0, 127) % 12u || chord_last[k].mask != mask)) {
+            chord_prev[k].root = chord_last[k].root;     /* a new chord: the last one becomes the one before */
+            chord_prev[k].mask = chord_last[k].mask;
+        }
         chord_last[k].root = (uint8_t)clamp(r, 0, 127);
         chord_last[k].mask = mask;
         chord_last[k].n = (uint8_t)m;

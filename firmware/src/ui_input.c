@@ -416,7 +416,15 @@ enum { KL_OFF, KL_DIM, KL_ON };
 static uint32_t play_key_led(const track_t *t, uint32_t k)
 {
     const engine_t *e = ENGINES[eng_idx(t->eng_req)];
-    uint32_t n = kb_map(t, k), ti = trk_index(t);
+    uint32_t n, ti = trk_index(t);
+    if (k < CSEL_N && chord_keys_on(t)) {               /* the chord keys: lit held; SCALE: dark when the scale */
+        uint32_t i, root = chord_last[ti].n ? chord_last[ti].root : (uint32_t)(60 + t->p[P_ROOT]);   /* refuses them */
+        if ((fm1_in.notes >> k) & 1u) return KL_ON;
+        for (i = CSEL_N; i < 27u; i++)                  /* (a root held: its degree) */
+            if (((fm1_in.notes >> i) & 1u) && kb_note[i] < 128u && kb_trk[i] == ti) { root = kb_note[i]; break; }
+        return !chord_scale_on(t) || ((chord_scale_avail(t, (int32_t)root) >> k) & 1u) ? KL_DIM : KL_OFF;
+    }
+    n = kb_map(t, k);
     if (((fm1_in.notes >> k) & 1u) || (n < 128u && ((live_held[ti][n >> 5] >> (n & 31u)) & 1u)))
         return KL_ON;
     if (n >= 128u)

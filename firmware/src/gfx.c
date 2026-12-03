@@ -118,7 +118,7 @@ static struct {
     uint16_t panel, quiet, lift, sec;   /* the redesign's (docs/design): panel, a quiet lane, the selected lane, names */
     uint8_t light, mono;
     uint8_t pal, trk;            /* the palette, the track whose colour is THEME (palette_track) */
-    uint8_t gloss;               /* iBrüma: CLASSIC's glossy selection bars and silver header (ux_gloss) */
+    uint8_t gloss;               /* BRÜMA: CLASSIC's glossy selection bars and silver header (ux_gloss) */
     uint32_t gen;                /* bumped by palette_set (the text ramps follow) */
 } ux;
 #define T_BG ux.bg               /* background */
@@ -653,7 +653,7 @@ static void cv_rect(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c)
             cv_px[((uint32_t)y-cv_top) * cv_w + (uint32_t)i] = sc;
 }
 
-/* iBrüma (CLASSIC): the header as a silver title bar, light at the top, a hairline under it */
+/* BRÜMA (CLASSIC): the header as a silver title bar, light at the top, a hairline under it */
 static void ux_head_gloss(int32_t w, int32_t h)
 {
     int32_t j;
@@ -714,7 +714,7 @@ static uint32_t rr_cov(int32_t r, int32_t i, int32_t j)
 }
 /* a filled rectangle with rounded corners (r <= 8), the corners anti-aliased against `under` (what lies
  * behind it): the flat look's cards, panels, rows, bars and buttons */
-/* iBrüma (CLASSIC): a selection bar's colour on row j of h, as a classic music player's: the top half lighter,
+/* BRÜMA (CLASSIC): a selection bar's colour on row j of h, as a classic music player's: the top half lighter,
  * fading towards the colour, a crisp step at the middle, the lower half the colour darkening a little */
 static uint16_t gloss_row(uint16_t c, int32_t j, int32_t h)
 {

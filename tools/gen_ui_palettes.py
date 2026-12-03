@@ -47,15 +47,15 @@ PALETTES = [
      ((150, 20, 102), (32, 64, 178), (0, 88, 90), (138, 54, 0))),
     ("LO-FI",    (32, 28, 26),    (48, 42, 38),    (236, 226, 208), (250, 244, 232),
      ((218, 140, 128), (214, 182, 104), (146, 184, 142), (142, 164, 206))),
-    # iBrüma: a classic music player's white screen, silver surfaces, black type and its selection blue
+    # BRÜMA: a classic music player's white screen, silver surfaces, black type and its selection blue
     ("CLASSIC",  (255, 255, 255), (232, 235, 240), (16, 18, 22),    (0, 0, 0),
      ((16, 80, 168), (18, 102, 47), (146, 63, 0), (102, 52, 165))),
-    # iBrüma's house look, after a pocket synth's: black, flat, one fixed colour per knob (blue, green, white, orange)
+    # BRÜMA's house look, after a pocket synth's: black, flat, one fixed colour per knob (blue, green, white, orange)
     ("BRUMA",    (0, 0, 0),       (24, 24, 26),    (236, 236, 236), (255, 255, 255),
      ((60, 150, 255), (0, 205, 120), (224, 224, 224), (255, 104, 48))),
 ]
 FIXED_KNOBS = {"BRUMA"}            # these palettes' knobs keep the four colours whatever the track
-DEFAULT = "BRUMA"                  # iBrüma's default (appended last: the stored ids of the others stay)
+DEFAULT = "BRUMA"                  # BRÜMA's default (appended last: the stored ids of the others stay)
 TEST_GRAY = ("GRAY", (14, 14, 14), (36, 36, 36), (204, 204, 204), (255, 255, 255),
              ((232, 232, 232), (220, 220, 220), (208, 208, 208), (244, 244, 244)))
 PAL_TAG = 96                       # stored id = PAL_TAG + index (ids below: earlier firmware, read as the default)

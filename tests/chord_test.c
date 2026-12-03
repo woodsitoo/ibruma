@@ -577,9 +577,83 @@ static int keys_chord_mode(void)
     return bad;
 }
 
+/* CHRD SCALE (chord_keys.c): the white keys the scale's degrees, black keys with the scale's 7th, the chord keys
+ * only within the scale, their lights */
+static int scale_chord_mode(void)
+{
+    int bad = 0;
+    track_t *t = &trk[0];
+    reset();
+    t->p[P_CHRD] = CH_SCALE; t->p[P_VOIC] = VC_CLOSE;                /* C major */
+    key_down(K_D4);
+    bad += check("SCALE: D4 is ii (Dm)", gated_is(t, (const uint8_t[]){62, 65, 69, 0}));
+    key_up(K_D4);
+    t->p[P_SCALE] = 2; t->p[P_ROOT] = 9;                              /* A minor: C4 = A (i), D4 = B (ii dim) */
+    key_down(K_C4);
+    bad += check("  A minor: C4 is the tonic, Am (A C E)", gated_is(t, (const uint8_t[]){57, 60, 64, 0}) ||
+                 gated_is(t, (const uint8_t[]){69, 72, 76, 0}));
+    key_up(K_C4);
+    t->p[P_SCALE] = 1; t->p[P_ROOT] = 0;                              /* back to C major */
+    key_down(K_C4 + 1u);                                              /* C#4: C with its scale 7th (B): Cmaj7 */
+    bad += check("  a black key: the degree below with its scale 7th (C#4: Cmaj7)",
+                 gated_is(t, (const uint8_t[]){60, 64, 67, 71, 0}));
+    key_up(K_C4 + 1u);
+    key_down(K_C4 + 8u);                                              /* G#4: G7 (the scale's F) */
+    bad += check("  G#4: G7 (G B D F), not Gmaj7", gated_is(t, (const uint8_t[]){67, 71, 74, 77, 0}));
+    key_up(K_C4 + 8u);
+    key_down(K_AS3);                                                  /* MAJ on D: not in C major */
+    key_down(K_D4);
+    bad += check("  MAJ on D (F# outside the scale): still Dm", gated_is(t, (const uint8_t[]){62, 65, 69, 0}));
+    key_up(K_D4); key_up(K_AS3);
+    key_down(K_G3);                                                   /* m7 on D: C is in the scale */
+    bad += check("  m7 on D: Dm7", chord_is(62, (const uint8_t[]){62, 65, 69, 72}) && name_is(62, "Dm7"));
+    key_up(K_G3); key_down(K_A3);                                     /* M7 on D: C# is not */
+    bad += check("  M7 on D (C# outside): Dm, no 7th", chord_is(62, (const uint8_t[]){62, 65, 69, 0}));
+    key_up(K_A3); key_down(K_A3);
+    bad += check("  M7 on F: Fmaj7", chord_is(65, (const uint8_t[]){65, 69, 72, 76}) && name_is(65, "Fmaj7"));
+    key_up(K_A3);
+    key_down(K_GS3); key_down(K_AS3);                                 /* SUS on F: Bb outside, sus2 (G) */
+    bad += check("  SUS on F (no perfect 4th in the scale): Fsus2", chord_is(65, (const uint8_t[]){65, 67, 72, 0}) &&
+                 name_is(65, "Fsus2"));
+    bad += check("  SUS on D: Dsus4", chord_is(62, (const uint8_t[]){62, 67, 69, 0}) && name_is(62, "Dsus4"));
+    key_up(K_GS3); key_up(K_AS3);
+    key_down(K_FS3);
+    bad += check("  DIM on B: Bdim; DIM on C (Eb, Gb outside): C", name_is(71, "Bdim") && name_is(60, "C"));
+    key_up(K_FS3);
+    key_down(K_B3);
+    bad += check("  9 on C: Cadd9; on E (F# outside): Em", name_is(60, "Cadd9") && name_is(64, "Em"));
+    key_up(K_B3);
+    {   /* every root, every chord-key combination: all notes in C major */
+        uint32_t sel, root, i, ok = 1;
+        uint8_t out[CHORD_MAX];
+        for (sel = 0; sel < 128u; sel++)
+            for (root = 36; root < 96u; root++) {
+                uint32_t n;
+                chord_sel = (uint8_t)sel;
+                for (chord_sev = 0; chord_sev < 2u; chord_sev++) {
+                    n = chord_build(t, root, out);
+                    for (i = 0; i < n; i++) ok &= (SCALE_MASK[1] >> (out[i] % 12u)) & 1u;
+                }
+            }
+        chord_sel = 0; chord_sev = 0;
+        bad += check("  every chord-key combination on every root: no note outside the scale", ok);
+    }
+    bad += check("  lights: on D, MIN m7 9 6 SUS lit; MAJ DIM M7 dark",
+                 chord_scale_avail(t, 62) == (1u << CSEL_MIN | 1u << CSEL_M7 | 1u << CSEL_9 | 1u << CSEL_6 | 1u << CSEL_MAJ));
+    bad += check("  on B: DIM and m7 lit (m7b5), MAJ for SUS (sus2? no: C# out; sus4 E in)",
+                 ((chord_scale_avail(t, 71) >> CSEL_DIM) & 1u) && ((chord_scale_avail(t, 71) >> CSEL_M7) & 1u) &&
+                 !((chord_scale_avail(t, 71) >> CSEL_MAJ7) & 1u));
+    t->p[P_CHRD] = CH_KEYS;
+    key_down(K_AS3);
+    bad += check("KEYS keeps any root: MAJ on D = D major", chord_is(62, (const uint8_t[]){62, 66, 69, 0}));
+    key_up(K_AS3);
+    t->p[P_CHRD] = CH_OFF;
+    return bad;
+}
+
 int main(void)
 {
-    int bad = theory() + shapes_voicings() + keys() + arp_rec() + midi_in() + kits() + strumming() + strum_storage() + keys_chord_mode();
+    int bad = theory() + shapes_voicings() + keys() + arp_rec() + midi_in() + kits() + strumming() + strum_storage() + keys_chord_mode() + scale_chord_mode();
     printf("%s\n", bad ? "CHORD TEST FAILED" : "chord keys test passed");
     return bad != 0;
 }
