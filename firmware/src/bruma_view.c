@@ -5,12 +5,13 @@
  *
  *   the creature  the chord last played, a mist organism in the panel's middle. Its SHAPE is the chord's quality:
  *                 major round and full, minor heavier below (drooping), diminished spiked, augmented stretched,
- *                 sus pinched into two nuclei, a power chord squared. Its COLOUR is the chord's role in the scale:
- *                 rest (I iii vi: track 2's colour), motion (ii IV: track 1's), tension (V vii: track 4's), outside
- *                 the scale (track 3's). Its MOTION is the tension: still at rest, breathing in motion, trembling
+ *                 sus pinched into two nuclei, a power chord squared. Its COLOUR is the emotion its kind carries
+ *                 (bv_emotion: major yellow, minor grey blue, ...). Its role in the scale (rest I iii vi, motion
+ *                 ii IV, tension V vii) sets, with its kind, its tension. Its MOTION is the tension: still at rest, breathing in motion, trembling
  *                 when tense. Extensions: a seventh a nucleus circling inside, a 9 a halo ring, a 6 ripples.
- *   the orbit     the scale's chords as small beings on an ellipse round it (one per degree, I at the top, in their
- *                 roles' colours); the creature's own degree is a ring.
+ *   the orbit     the scale's chords as small beings on an ellipse round it (one per degree, I at the top, each in
+ *                 its triad's colour); the creature's own degree is a ring.
+ *   the words     while a chord sounds: its name at the top left, its degree as a numeral at the top right.
  *   the threads   from the creature to the chords it leads to (I -> IV V vi, ii -> V vii, iii -> vi IV, IV -> V I ii,
  *                 V -> I vi, vi -> ii IV, vii -> I iii), sparks running along them, the strongest the thickest;
  *                 a faint trail from the chord before (chord_prev).
@@ -83,10 +84,49 @@ static uint32_t bv_role(int32_t d, uint32_t count)
     if (count == 7u) return BV_ROLE[d];
     return !d ? BV_REST : (uint32_t)d == count - 1u ? BV_TENSE : BV_MOVE;
 }
-static uint16_t bv_col(uint32_t role)
+/* a chord's colour from the emotion its kind carries (bit i of m: i semitones above the root). Two studies:
+ * Palmer, Schloss, Xu & Prado-Leon (PNAS 2013): major, faster music goes with lighter, more saturated, yellower
+ * colours, minor, slower music with darker, greyer, bluer ones; Lahdelma & Eerola (Psychology of Music 2016),
+ * single chords: major the happiest and least tense, minor the most melancholy and nostalgic, diminished the
+ * lowest valence and very tense, augmented the most tense, dominant 7 tense yet the second happiest, major 7 and
+ * minor 7 the most tender and nostalgic. So: major yellow, minor a grey blue, diminished a dark red, augmented
+ * violet, dominant 7 orange, major 7 a warm peach, minor 7 lavender, minor-major 7 indigo; sus (no data) a pale
+ * cyan, open; a power chord light grey. */
+static uint16_t bv_rgb(uint32_t r, uint32_t g, uint32_t b) { return (uint16_t)((r >> 3) << 11 | (g >> 2) << 5 | b >> 3); }
+static uint16_t bv_emotion(uint32_t m)
 {
-    static const uint8_t TRK_OF[4] = {1, 0, 3, 2};               /* rest green, motion blue, tension orange, white */
-    return T_TRK(TRK_OF[role & 3u]);
+    uint32_t mi = (m >> 3) & 1u, ma = (m >> 4) & 1u, b5 = (m >> 6) & 1u, p5 = (m >> 7) & 1u, s5 = (m >> 8) & 1u;
+    uint32_t m7 = (m >> 10) & 1u, M7 = (m >> 11) & 1u;
+    if (mi && b5 && !p5) return (m >> 9) & 1u ? bv_rgb(150, 30, 70) : bv_rgb(176, 48, 96);   /* dim7, dim */
+    if (ma && s5 && !p5) return bv_rgb(150, 76, 206);                                     /* augmented */
+    if (ma) return m7 ? bv_rgb(255, 128, 40) : M7 ? bv_rgb(255, 168, 150) : bv_rgb(255, 208, 64);
+    if (mi) return m7 ? bv_rgb(172, 152, 236) : M7 ? bv_rgb(104, 100, 214) : bv_rgb(88, 126, 200);
+    if ((m >> 5) & 1u || (m >> 2) & 1u) return bv_rgb(150, 226, 226);                     /* sus: open */
+    return bv_rgb(200, 200, 200);                                                         /* power */
+}
+/* the scale's own triad on degree i (its mask), for the orbit's colours */
+static uint32_t bv_deg_mask(const track_t *t, uint32_t i)
+{
+    uint32_t mask = scale_mask(t), pc, n = 0, j, m = 0;
+    int32_t q, iv[CHORD_MAX + 1u];
+    for (pc = 0; pc < 12u; pc++) if (((mask >> pc) & 1u) && n++ == i) break;
+    q = 60 + t->p[P_ROOT] + (int32_t)pc;
+    n = chord_dia_tones(t, CH_DIA3, &q, iv);
+    for (j = 0; j < n; j++) m |= 1u << ((uint32_t)iv[j] % 12u);
+    return m;
+}
+/* the chord's degree as a numeral: upper case major, lower case minor, \xB0 diminished, + augmented, 7 */
+static void bv_roman(char *b, int32_t d, uint32_t m)
+{
+    static const char *const R[7] = {"I", "II", "III", "IV", "V", "VI", "VII"};
+    uint32_t mi = (m >> 3) & 1u, i = 0, dim = mi && (m >> 6) & 1u && !((m >> 7) & 1u);
+    b[0] = 0;
+    if (d < 0 || d > 6) return;
+    str_cpy(b, R[d], 8);
+    if (mi) for (i = 0; b[i]; i++) b[i] = (char)(b[i] + 32);
+    if (dim) str_cpy(b + str_len(b), "\xB0", 2);
+    else if ((m >> 4) & 1u && (m >> 8) & 1u && !((m >> 7) & 1u)) str_cpy(b + str_len(b), "+", 2);
+    if ((m >> 10) & 1u || (m >> 11) & 1u) str_cpy(b + str_len(b), "7", 2);
 }
 static uint32_t bv_next(int32_t d, uint32_t count)
 {
@@ -220,7 +260,7 @@ static void graph_bruma(const track_t *t)
     p = bv_morph;
     d = bv_degree(t, (uint32_t)root, &count);
     role = bv_role(d, count);
-    c = bv_col(role);
+    c = bv_emotion(m);
     te = bv_tension(role, m);
     next = bv_next(d, count);
     if (chord_prev[k].mask)
@@ -229,7 +269,7 @@ static void graph_bruma(const track_t *t)
     /* the threads: to the chords it leads to, sparks running out along them */
     for (i = 0; i < count && i < 12u; i++) {
         uint32_t ir = bv_role((int32_t)i, count), strong = count == 7u && d >= 0 && i == BV_FIRST[d];
-        uint16_t tc = bv_col(ir);
+        uint16_t tc = bv_emotion(bv_deg_mask(t, i));
         if (!((next >> i) & 1u) || (int32_t)i == d || p < 6u) continue;   /* (at rest: no threads) */
         bv_orbit(i, count, spin, &x, &y);
         cv_line_t(BV_CX, BV_CY, x, y, ux_mix(bg, tc, strong ? 70 : 40), strong ? 2 : 1);
@@ -246,7 +286,7 @@ static void graph_bruma(const track_t *t)
     /* the orbit: the scale's chords */
     for (i = 0; i < count && i < 12u; i++) {
         uint32_t ir = bv_role((int32_t)i, count), lead = (next >> i) & 1u;
-        uint16_t oc = bv_col(ir);
+        uint16_t oc = bv_emotion(bv_deg_mask(t, i));
         int32_t bob = bv_sin((int32_t)(f / 2u + i * 9u)) * 2 / 1024;
         bv_orbit(i, count, spin, &x, &y);
         y += bob;
@@ -258,6 +298,13 @@ static void graph_bruma(const track_t *t)
     /* the creature: halo, body, core; breathing with the tension */
     prole = (uint32_t)(te > 60 ? 3 : te > 25 ? 2 : 1);
     r0 = (26 + te / 12) * 16 * (1024 + bv_sin((int32_t)(f * prole / 2u)) * (int32_t)prole * 18 / 1024) / 1024;
+    if (p >= 8u) {                                            /* the chord's name and its degree, while it sounds */
+        char nm[12], rn[8];
+        chord_name(nm, (uint32_t)root, m);
+        bv_roman(rn, d, m);
+        cv_text_on(12, ty_y(14, TY_TX), TY_TX, nm, T_TEXT, bg);
+        if (rn[0]) cv_text_r(228, ty_y(14, TY_LB), TY_LB, rn, ux_mix(bg, T_TEXT, 62), bg);
+    }
     if (p < 16u) {                                            /* the Ü, or the Ü melting into the creature */
         bv_morph_draw(r0, m, te, f, p, c, bg);
         return;

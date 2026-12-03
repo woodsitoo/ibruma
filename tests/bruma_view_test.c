@@ -57,6 +57,11 @@ int main(int argc, char **argv)
         key_down(PROG[s].key);
         bv_frames(14);                                          /* held: the Ü turns into the chord */
         if (s == 0u) memcpy(b0, host_screen, sizeof b0);        /* C (I): rest */
+        if (s == 3u) {                                          /* G7: its name at the top left of the panel */
+            uint32_t x, y, ink = 0;
+            for (y = 84 + 4; y < 84 + 24; y++) for (x = 10; x < 60; x++) ink += px(x, y) == T_TEXT;
+            bad += check("  while it sounds: the chord's name over the view", ink > 20u);
+        }
         if (s == 3u) memcpy(a, host_screen, sizeof a);          /* G7 (V): tension */
         key_up(PROG[s].key);
         if (PROG[s].sel) key_up(PROG[s].sel);
@@ -73,9 +78,9 @@ int main(int argc, char **argv)
         bad += check("  it moves at rest too (the Ü breathes): two frames apart differ", memcmp(b, host_screen, sizeof b) != 0);
     }
     {   /* the creature's middle in its role's colour: I rest (track 2's), V tension (track 4's) */
-        uint16_t rest = T_TRK(1), tense = T_TRK(3);
+        uint16_t rest = bv_rgb(255, 208, 64), tense = bv_rgb(255, 128, 40);   /* C major yellow, G7 orange */
         uint16_t mid = (uint16_t)((b0[(84 + 62) * 240 + 120] >> 8) | (b0[(84 + 62) * 240 + 120] << 8)), mid5 = (uint16_t)((a[(84 + 62) * 240 + 120] >> 8) | (a[(84 + 62) * 240 + 120] << 8));
-        bad += check("  I's core in the rest colour, V7's in the tension colour", mid == rest && mid5 == tense);
+        bad += check("  colours by emotion: C major's core yellow, G7's orange", mid == rest && mid5 == tense);
     }
     printf("%s\n", bad ? "BRUMA VIEW TEST FAILED" : "bruma view test passed");
     return bad != 0;

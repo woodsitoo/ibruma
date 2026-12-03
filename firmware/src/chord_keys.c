@@ -18,8 +18,9 @@
  * is added only when its note is in the scale; anything else changes nothing, and its key's light is dark
  * (chord_scale_avail). So in C major on D: MIN, m7, 9, SUS (sus4 and sus2) and 6 sound, MAJ, DIM and M7 do not.
  *
- * The chord is chosen when the root goes down (hold the chord keys first, as on a Telepathic Orchid); a MIDI
- * note into the track uses the keys held too. VOIC (CLOSE, OPEN, INV1, INV2, +OCT) voices the result. */
+ * A chord key pressed or let go while a root is held changes that chord at once: only the tones that differ
+ * start or end (seq.c key_revoice), so C held, then 9: D joins the ringing C E G. A MIDI note into the track uses
+ * the keys held when it starts. VOIC (CLOSE, OPEN, INV1, INV2, +OCT) voices the result. */
 #define CSEL_N 7u
 enum { CSEL_6, CSEL_DIM, CSEL_M7, CSEL_MIN, CSEL_MAJ7, CSEL_MAJ, CSEL_9 };
 static uint8_t chord_sel;                 /* the chord keys held (bit: CSEL_*) */

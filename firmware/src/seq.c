@@ -781,6 +781,46 @@ static void key_off(uint32_t k, track_t *t)
     }
 }
 
+/* CHRD KEYS / SCALE: the chord keys changed while root key k is held: its chord again, as it would be built now;
+ * only the difference sounds (new tones start, tones it no longer has end, the rest keep ringing). Tones another
+ * key or MIDI still holds stay. A strum still running is left as it is. */
+static void key_revoice(uint32_t k, track_t *t)
+{
+    uint8_t nw[CHORD_MAX], old[CHORD_MAX];
+    uint32_t n, no = kb_chn[k], i, j, mc = trk_midi_ch(trk_index(t));
+    if ((kb_strum_pending >> k) & 1u) return;
+    for (i = 0; i < no; i++) old[i] = kb_chord[k][i];
+    chord_sev = (uint8_t)(chord_scale_on(t) && key_black(k));
+    n = chord_build(t, kb_note[k], nw);
+    chord_sev = 0;
+    kb_chn[k] = 0;                                      /* (the key owns nothing while the lists change) */
+    for (i = 0; i < n; i++) kb_chord[k][i] = nw[i];
+    for (i = 0; i < no; i++) {                          /* tones it no longer has: off, unless held elsewhere */
+        for (j = 0; j < n && nw[j] != old[i]; j++);
+        if (j < n || midi_local_held(t, old[i])) continue;
+        input_off(t, old[i]);
+        if (!midi_track_only(t)) midi_out_event(0x08u | (0x80u | mc) << 8 | (uint32_t)old[i] << 16);
+    }
+    for (i = 0; i < n; i++) {                           /* new tones: on (those held elsewhere already sound) */
+        uint32_t x = nw[i], held;
+        for (j = 0; j < no && old[j] != x; j++);
+        held = j < no || midi_local_held(t, x);
+        kb_chn[k] = (uint8_t)(i + 1u);
+        if (held) continue;
+        input_on(t, x, 100);
+        if (!midi_track_only(t)) midi_out_event(0x09u | (0x90u | mc) << 8 | x << 16 | 100u << 24);
+    }
+    kb_chn[k] = (uint8_t)n;
+}
+/* the chord keys changed: every root key held on a KEYS / SCALE track plays its new chord */
+static void chord_keys_changed(void)
+{
+    uint32_t j;
+    for (j = CSEL_N; j < 27u; j++)
+        if (kb_chn[j] && kb_note[j] != KB_SILENT && chord_keys_on(&trk[kb_trk[j] % NTRK]))
+            key_revoice(j, &trk[kb_trk[j] % NTRK]);
+}
+
 static void midi_chord_tone(mchord_t *m)
 {
     track_t *t = &trk[m->id - 1u];
@@ -867,6 +907,7 @@ static void keyboard_block(void)
             if (!song.grid && k < CSEL_N && chord_keys_on(&trk[kb_trk[k]])) {   /* CHRD KEYS: F3..B3 choose */
                 kb_note[k] = KB_SILENT;           /* the chord (chord_keys.c) */
                 chord_keys_down(k);
+                chord_keys_changed();             /* (a root held: its chord takes the change now) */
                 continue;
             }
             if (song.grid == 2u)                  /* NAME / pattern selection: keys belong to the UI */
@@ -892,6 +933,7 @@ static void keyboard_block(void)
             }
             if ((kb_csel >> k) & 1u) {            /* a chord key let go (CHRD KEYS) */
                 chord_keys_up(k);
+                chord_keys_changed();
                 continue;
             }
             if (kb_note[k] == KB_SILENT)

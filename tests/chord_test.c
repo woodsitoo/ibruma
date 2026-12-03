@@ -647,6 +647,29 @@ static int scale_chord_mode(void)
     key_down(K_AS3);
     bad += check("KEYS keeps any root: MAJ on D = D major", chord_is(62, (const uint8_t[]){62, 66, 69, 0}));
     key_up(K_AS3);
+    mo_w = mo_r = 0;
+    key_down(K_AS3); key_down(K_C4);                                  /* C major ringing */
+    {
+        uint32_t before = mo_w;
+        key_down(K_B3);                                               /* then the 9 */
+        bad += check("live: C held, 9 pressed: D joins (C E G D), only its note-on sent",
+                     gated_is(t, (const uint8_t[]){60, 64, 67, 74, 0}) && mo_w == before + 1u);
+        before = mo_w;
+        key_up(K_B3);
+        bad += check("  9 let go: D ends, C E G ring on, only its note-off sent",
+                     gated_is(t, (const uint8_t[]){60, 64, 67, 0}) && mo_w == before + 1u);
+        key_down(K_GS3);                                              /* MIN + MAJ: sus4 now */
+        bad += check("  MIN pressed too (sus4): E ends, F starts", gated_is(t, (const uint8_t[]){60, 65, 67, 0}));
+        key_up(K_GS3);
+    }
+    key_up(K_C4); key_up(K_AS3);
+    bad += check("  all let go: silent", !ngated(t));
+    t->p[P_CHRD] = CH_SCALE;
+    key_down(K_C4);
+    key_down(K_A3);                                                   /* M7 on C: in the scale */
+    bad += check("SCALE live: C held, M7 pressed: B joins (Cmaj7)", gated_is(t, (const uint8_t[]){60, 64, 67, 71, 0}));
+    key_up(K_A3); key_up(K_C4);
+    bad += check("  let go: silent", !ngated(t));
     t->p[P_CHRD] = CH_OFF;
     return bad;
 }
