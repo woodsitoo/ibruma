@@ -33,7 +33,7 @@ static uint16_t px(uint32_t x, uint32_t y) { return (uint16_t)((host_screen[y * 
 int main(int argc, char **argv)
 {
     int bad = 0;
-    static uint16_t a[240 * 240];
+    static uint16_t a[240 * 240], b0[240 * 240];
     track_t *t;
     /* the progression: keys from F3 (0); C4 7, D4 9, F4 12, G4 14, G#4 15, A4 16, B4 18; chord keys G3 2 (m7) */
     static const struct { uint8_t key, sel; } PROG[] = {{7, 0}, {16, 0}, {12, 0}, {15, 0}, {7, 0}, {9, 2}, {14, 0}, {18, 0}, {7, 0}};
@@ -43,18 +43,26 @@ int main(int argc, char **argv)
     set_engine_of(t, HOST_SYNTH);
     palette_set(UI_DEFAULT_INDEX);
     t->p[P_VOICE] = V_POLY; t->p[P_SCALE] = 1; t->p[P_ROOT] = 0; t->p[P_CHRD] = CH_SCALE;
+    events_block(CTL);                                       /* (the engine switched, as the audio would) */
     go_page(GR_CHORD);
     ui.force = 1;
-    bv_frames(12);                                              /* nothing played: the tonic at rest */
+    bv_frames(12);                                              /* nothing played: the Ü at rest */
+    {
+        uint32_t x, y, lit = 0;
+        for (y = 84 + 40; y < 84 + 84; y++) for (x = 100; x < 140; x++) lit += px(x, y) == T_TEXT;
+        bad += check("at rest: the Ü in the middle (white), no creature", lit > 200u && bv_morph == 0u);
+    }
     for (uint32_t s = 0; s < NELEM(PROG); s++) {
         if (PROG[s].sel) key_down(PROG[s].sel);
         key_down(PROG[s].key);
-        bv_frames(2);
+        bv_frames(14);                                          /* held: the Ü turns into the chord */
+        if (s == 0u) memcpy(b0, host_screen, sizeof b0);        /* C (I): rest */
+        if (s == 3u) memcpy(a, host_screen, sizeof a);          /* G7 (V): tension */
         key_up(PROG[s].key);
         if (PROG[s].sel) key_up(PROG[s].sel);
-        bv_frames(22);
-        if (s == 3u) memcpy(a, host_screen, sizeof a);       /* G7 (V): tension */
+        bv_frames(s + 1u == NELEM(PROG) ? 30u : 6u);           /* let go: back towards the Ü */
     }
+    bad += check("  let go: back to the Ü", bv_morph == 0u);
     bad += check("BRÜMA view: the last chord kept, the one before too (C after B dim)",
                  chord_last[0].root % 12u == 0u && chord_prev[0].root % 12u == 11u);
     ui_draw();
@@ -62,11 +70,11 @@ int main(int argc, char **argv)
         static uint16_t b[240 * 240];
         memcpy(b, host_screen, sizeof b);
         ui_draw(); ui_draw();
-        bad += check("  it moves: two frames apart differ", memcmp(b, host_screen, sizeof b) != 0);
+        bad += check("  it moves at rest too (the Ü breathes): two frames apart differ", memcmp(b, host_screen, sizeof b) != 0);
     }
     {   /* the creature's middle in its role's colour: I rest (track 2's), V tension (track 4's) */
         uint16_t rest = T_TRK(1), tense = T_TRK(3);
-        uint16_t mid = px(120, 84 + 62), mid5 = (uint16_t)((a[(84 + 62) * 240 + 120] >> 8) | (a[(84 + 62) * 240 + 120] << 8));
+        uint16_t mid = (uint16_t)((b0[(84 + 62) * 240 + 120] >> 8) | (b0[(84 + 62) * 240 + 120] << 8)), mid5 = (uint16_t)((a[(84 + 62) * 240 + 120] >> 8) | (a[(84 + 62) * 240 + 120] << 8));
         bad += check("  I's core in the rest colour, V7's in the tension colour", mid == rest && mid5 == tense);
     }
     printf("%s\n", bad ? "BRUMA VIEW TEST FAILED" : "bruma view test passed");

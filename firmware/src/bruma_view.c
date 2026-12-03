@@ -14,13 +14,18 @@
  *   the threads   from the creature to the chords it leads to (I -> IV V vi, ii -> V vii, iii -> vi IV, IV -> V I ii,
  *                 V -> I vi, vi -> ii IV, vii -> I iii), sparks running along them, the strongest the thickest;
  *                 a faint trail from the chord before (chord_prev).
+ * At rest (nothing sounding on the track) the middle is the Bruma logo, the Ü, breathing; a chord dissolves it into
+ * mist and the creature grows out of it (bv_morph, 0..16 over about a third of a second), and back when it ends.
  * Redrawn every other frame (graph_sig); integer maths only, a 64-step sine table. */
+#include "boot_logo.h"
 
 #define BV_CX 120
 #define BV_CY 62
 #define BV_RX 94                                 /* the orbit */
 #define BV_RY 44
 #define BV_N 40                                  /* the creature's outline: points */
+#define BV_LOGO 64                               /* the Ü at rest: px */
+static uint8_t bv_morph;                         /* 0: the Ü, 16: the chord's creature */
 enum { BV_REST, BV_MOVE, BV_TENSE, BV_OUT };
 
 static const int16_t BV_SIN[64] = {                /* sin(2 pi i / 64) x 1024 */
@@ -132,9 +137,27 @@ static int32_t bv_tension(uint32_t role, uint32_t m)
     return te < 0 ? 0 : te > 100 ? 100 : te;
 }
 
+/* the Ü at rest (the logo, BV_LOGO px, white on the panel), dissolving into mist as p goes 0..16: each pixel goes
+ * when its noise falls under p, the rest thins and drifts up */
+static void bv_logo(uint32_t f, uint32_t p, uint16_t bg)
+{
+    int32_t x, y, x0 = BV_CX - BV_LOGO / 2, y0 = BV_CY - BV_LOGO / 2 + bv_sin((int32_t)(f / 3u)) * 2 / 1024 -
+                                                 (int32_t)p * 3 / 4;
+    uint32_t rw = (BOOT_LOGO_W + 1u) / 2u;
+    if (p >= 16u) return;
+    for (y = 0; y < BV_LOGO; y++)
+        for (x = 0; x < BV_LOGO; x++) {
+            uint32_t mx = (uint32_t)x * BOOT_LOGO_W / BV_LOGO, my = (uint32_t)y * BOOT_LOGO_H / BV_LOGO;
+            uint32_t b = boot_logo[my * rw + mx / 2u], a = mx & 1u ? b & 15u : b >> 4;
+            uint32_t n = ((uint32_t)x * 73u ^ (uint32_t)y * 151u ^ (uint32_t)(x * y) * 7u) & 15u;   /* the mist's grain */
+            if (a < 4u || n < p) continue;
+            cv_pset(x0 + x, y0 + y, ux_mix(bg, T_TEXT, (int32_t)(a * 100u / 15u) * (int32_t)(16u - p) / 16));
+        }
+}
+
 static void graph_bruma(const track_t *t)
 {
-    uint32_t k = trk_index(t), count, f = ui.frame, m, i, role, next, prole;
+    uint32_t k = trk_index(t), count, f = ui.frame, m, i, role, next, prole, sounding = 0, p;
     int32_t root, d, pd = -1, te, r0, spin, x, y, ox, oy, j;
     uint16_t c, bg = T_SURF;
     if (chord_last[k].n) {
@@ -146,6 +169,13 @@ static void graph_bruma(const track_t *t)
         chord_make(t, (uint32_t)clamp(60 + t->p[P_ROOT], 0, 127), nn, &root, &mk);
         m = mk;
     }
+    for (i = 0; i < NVOICE; i++)                              /* something sounding on the track: the creature */
+        sounding |= t->v[i].active && t->v[i].gate;
+    if (!cv_top) {                                            /* (once a frame: the first band) */
+        if (sounding && bv_morph < 16u) bv_morph = (uint8_t)(bv_morph + 4u > 16u ? 16u : bv_morph + 4u);
+        if (!sounding && bv_morph) bv_morph = (uint8_t)(bv_morph < 2u ? 0u : bv_morph - 2u);
+    }
+    p = bv_morph;
     d = bv_degree(t, (uint32_t)root, &count);
     role = bv_role(d, count);
     c = bv_col(role);
@@ -158,7 +188,7 @@ static void graph_bruma(const track_t *t)
     for (i = 0; i < count && i < 12u; i++) {
         uint32_t ir = bv_role((int32_t)i, count), strong = count == 7u && d >= 0 && i == BV_FIRST[d];
         uint16_t tc = bv_col(ir);
-        if (!((next >> i) & 1u) || (int32_t)i == d) continue;
+        if (!((next >> i) & 1u) || (int32_t)i == d || p < 6u) continue;   /* (at rest: no threads) */
         bv_orbit(i, count, spin, &x, &y);
         cv_line_t(BV_CX, BV_CY, x, y, ux_mix(bg, tc, strong ? 70 : 40), strong ? 2 : 1);
         for (j = 0; j < 2; j++) {                            /* two sparks, faster when tense */
@@ -166,7 +196,7 @@ static void graph_bruma(const track_t *t)
             cv_disc(BV_CX + (x - BV_CX) * p / 256, BV_CY + (y - BV_CY) * p / 256, strong ? 5 : 4, tc, 0);
         }
     }
-    if (pd >= 0 && pd != d) {                                 /* the trail from the chord before */
+    if (pd >= 0 && pd != d && p >= 6u) {                      /* the trail from the chord before */
         bv_orbit((uint32_t)pd, count, spin, &ox, &oy);
         for (j = 0; j < 8; j++)                               /* dotted, fading towards the creature */
             cv_disc(ox + (BV_CX - ox) * j / 8, oy + (BV_CY - oy) * j / 8, 3, ux_mix(bg, T_TEXT, 40 - j * 4), 0);
@@ -178,18 +208,22 @@ static void graph_bruma(const track_t *t)
         int32_t bob = bv_sin((int32_t)(f / 2u + i * 9u)) * 2 / 1024;
         bv_orbit(i, count, spin, &x, &y);
         y += bob;
-        if ((int32_t)i == d) { cv_ring(x, y, 13, oc); cv_ring(x, y, 11, oc); continue; }
+        if ((int32_t)i == d && p >= 6u) { cv_ring(x, y, 13, oc); cv_ring(x, y, 11, oc); continue; }
+        if (p < 6u) { cv_disc(x, y, 6, ux_mix(bg, oc, 35), 0); continue; }   /* at rest: the scale, quiet */
         cv_disc(x, y, lead ? 11 : 8, lead ? oc : ux_mix(bg, oc, 45), 0);
         if ((int32_t)i == pd) cv_ring(x, y, 15, ux_mix(bg, T_TEXT, 60));
     }
     /* the creature: halo, body, core; breathing with the tension */
     prole = (uint32_t)(te > 60 ? 3 : te > 25 ? 2 : 1);
     r0 = (26 + te / 12) * 16 * (1024 + bv_sin((int32_t)(f * prole / 2u)) * (int32_t)prole * 18 / 1024) / 1024;
-    if ((m >> 2) & 1u) cv_ring(BV_CX, BV_CY, r0 * 2 / 16 + 18, ux_mix(bg, c, 55));   /* a 9: its halo */
+    bv_logo(f, p, bg);                                        /* the Ü, dissolving as the creature comes */
+    if (!p) return;
+    r0 = r0 * (int32_t)p / 16;                                /* the creature grows out of the mist */
+    if ((m >> 2) & 1u && p == 16u) cv_ring(BV_CX, BV_CY, r0 * 2 / 16 + 18, ux_mix(bg, c, 55));   /* a 9: its halo */
     bv_blob(BV_CX, BV_CY, r0 + 6 * 16, m, te, f, ux_mix(bg, c, 22));
     bv_blob(BV_CX, BV_CY, r0, m, te, f, ux_mix(bg, c, 62));
     bv_blob(BV_CX, BV_CY, r0 * 55 / 100, m, te, f + 7u, c);
-    if ((m >> 10) & 1u || (m >> 11) & 1u) {                   /* a seventh: a nucleus circling inside */
+    if (((m >> 10) & 1u || (m >> 11) & 1u) && p == 16u) {     /* a seventh: a nucleus circling inside */
         int32_t a = (int32_t)(f * (uint32_t)(1 + te / 30) / 2u);
         cv_disc(BV_CX + bv_cos(a) * r0 / 16 * 5 / 10 / 1024, BV_CY + bv_sin(a) * r0 / 16 * 4 / 10 / 1024, 9,
                 (m >> 11) & 1u ? T_TEXT : ux_mix(c, T_TEXT, 50), 0);
