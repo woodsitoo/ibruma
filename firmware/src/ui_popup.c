@@ -590,16 +590,16 @@ static void pop_card(int32_t h, const char *title, const char *sub, uint32_t fir
 static void pop_row(int32_t y, const char *lb, const char *v, int on, int red, int dot)
 {
     const aafont_t *tf = TY_TX;
-    uint16_t bg = on ? ux_mix(T_SURF, T_THEME, 22) : T_SURF;
+    uint16_t bg = on ? (ux.gloss ? T_THEME : ux_mix(T_SURF, T_THEME, 22)) : T_SURF, onc = ux.gloss ? T_INK : T_THEME;
     int32_t cy = y + (POP_ROW - 2) / 2, vx = POP_W - 10;
     if (on)
         cv_rrect(4, y, POP_W - 8, POP_ROW - 2, 7, bg, T_SURF);
     if (dot)
-        cv_disc(POP_W - 16, cy, 8, T_THEME, 0), vx = POP_W - 28;
+        cv_disc(POP_W - 16, cy, 8, on ? onc : T_THEME, 0), vx = POP_W - 28;
     if (v && v[0])
-        vx = cv_text_r(vx, ty_y(cy, tf), tf, v, on ? T_THEME : T_MID, bg) - 8;
+        vx = cv_text_r(vx, ty_y(cy, tf), tf, v, on ? onc : T_MID, bg) - 8;
     tf = ty_fit(tf, lb, vx - 12);
-    cv_free_text(12, ty_y(cy, tf), tf, lb, red ? T_REC : on ? T_TEXT : T_SEC, bg, vx - 12);
+    cv_free_text(12, ty_y(cy, tf), tf, lb, red ? (on && ux.gloss ? T_INK : T_REC) : on ? (ux.gloss ? T_INK : T_TEXT) : T_SEC, bg, vx - 12);
 }
 /* the effects' list (OCT+ on an empty slot, as the sound browser: README "FX rack"): under the header the slot, the
  * family in its colour and the effect's place in it; the family's effects, the one picked a card with what its knobs

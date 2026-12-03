@@ -210,14 +210,14 @@ static void list_scale_pic(int32_t y, int32_t h)
 static int32_t row_draw(int32_t y, const char *lb, const char *v, uint16_t vc, int on, int more, uint32_t k)
 {
     const aafont_t *tf = TY_TX, *vf = tf, *nf = tf;
-    uint16_t hc = T_KNOB(k), bg = on ? ux_mix(T_BG, hc, 18) : T_BG;
+    uint16_t hc = T_KNOB(k), bg = on ? ux_row_sel(hc) : T_BG, onc = ux.gloss ? T_INK : hc;   /* (CLASSIC: white on blue) */
     int32_t cy = y + LIST_RH / 2, xr = more ? 218 : 228, vx = xr, vw, room = xr - 12 - 8;
     if (v[0] && binary_value(v) < 0 && text_w(tf, lb) + text_w(tf, v) > room)
         vf = TY_LB;                                     /* (both do not fit: the value smaller, then the name) */
     if (v[0] && binary_value(v) < 0 && text_w(tf, lb) + text_w(vf, v) > room)
         nf = TY_LB;
     if (on)
-        cv_rrect(BOX_X, y, BOX_W, LIST_RH, 8, bg, T_BG);
+        cv_rrect(BOX_X, y, BOX_W, LIST_RH, ux.gloss ? 5 : 8, bg, T_BG);
     if (v[0] && binary_value(v) >= 0) {
         vw = text_w(TY_LB, v) + 12;
         binary_badge(xr - vw / 2, cy - 11, 22, v, bg);
@@ -226,12 +226,12 @@ static int32_t row_draw(int32_t y, const char *lb, const char *v, uint16_t vc, i
         vw = text_w(vf, v);
         if (vw > 150) vw = 150;
         vx = xr - vw;
-        cv_free_text(vx, ty_y(cy, vf), vf, v, vc == T_DIM ? T_DIM : on ? hc : ux_mix(T_BG, hc, 80), bg, 150);
+        cv_free_text(vx, ty_y(cy, vf), vf, v, vc == T_DIM ? (on && ux.gloss ? T_INK : T_DIM) : on ? onc : ux_mix(T_BG, hc, 80), bg, 150);
     }
     if (more)
-        cv_text_on(222, ty_y(cy, tf), tf, ">", on ? hc : T_DIM, bg);
+        cv_text_on(222, ty_y(cy, tf), tf, ">", on ? onc : T_DIM, bg);
     nf = nf == tf ? ty_fit(tf, lb, vx - 8 - 12) : nf;
-    cv_free_text(12, ty_y(cy, nf), nf, lb, on ? T_TEXT : T_SEC, bg, vx - 8 - 12);
+    cv_free_text(12, ty_y(cy, nf), nf, lb, on ? (ux.gloss ? T_INK : T_TEXT) : T_SEC, bg, vx - 8 - 12);
     return vx;
 }
 /* n rows from LIST_Y0, row r's label and value from cap (1: a list behind it, ">"), row picked, first .. first + vis

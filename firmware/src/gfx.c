@@ -118,6 +118,7 @@ static struct {
     uint16_t panel, quiet, lift, sec;   /* the redesign's (docs/design): panel, a quiet lane, the selected lane, names */
     uint8_t light, mono;
     uint8_t pal, trk;            /* the palette, the track whose colour is THEME (palette_track) */
+    uint8_t gloss;               /* iBrüma: CLASSIC's glossy selection bars and silver header (ux_gloss) */
     uint32_t gen;                /* bumped by palette_set (the text ramps follow) */
 } ux;
 #define T_BG ux.bg               /* background */
@@ -190,6 +191,7 @@ static void palette_set(uint32_t i)
     ux.mono = 0;
 #endif
     ux.bg = p->bg; ux.surf = p->surf; ux.text = p->text; ux.accent = p->accent;
+    ux.gloss = ux.pal == UI_CLASSIC_INDEX && !ux.mono;
     ux.mid = ux_mix(p->bg, p->text, UI_MID_PCT);
     ux.dim = ux_mix(p->bg, p->text, UI_DIM_PCT);
     ux.line = ux_mix(p->bg, p->text, UI_LINE_PCTS[ux.pal]);     /* (NIGHT's fainter: the design's) */
@@ -651,6 +653,16 @@ static void cv_rect(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c)
             cv_px[((uint32_t)y-cv_top) * cv_w + (uint32_t)i] = sc;
 }
 
+/* iBrüma (CLASSIC): the header as a silver title bar, light at the top, a hairline under it */
+static void ux_head_gloss(int32_t w, int32_t h)
+{
+    int32_t j;
+    if (!ux.gloss) return;
+    for (j = 0; j < h - 1; j++)
+        cv_rect(0, j, w, 1, ux_mix(0xFFFFu, ux.surf, 20 + 80 * j / (h - 2)));
+    cv_rect(0, h - 1, w, 1, ux_mix(ux.surf, ux.text, 22));
+}
+
 /* a 1 px outline */
 static void cv_frame(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c)
 {
@@ -702,12 +714,42 @@ static uint32_t rr_cov(int32_t r, int32_t i, int32_t j)
 }
 /* a filled rectangle with rounded corners (r <= 8), the corners anti-aliased against `under` (what lies
  * behind it): the flat look's cards, panels, rows, bars and buttons */
+/* iBrüma (CLASSIC): a selection bar's colour on row j of h, as a classic music player's: the top half lighter,
+ * fading towards the colour, a crisp step at the middle, the lower half the colour darkening a little */
+static uint16_t gloss_row(uint16_t c, int32_t j, int32_t h)
+{
+    int32_t half = h / 2;
+    if (j < half)
+        return ux_mix(c, 0xFFFFu, 34 - 22 * j / (half > 1 ? half - 1 : 1));
+    return ux_mix(c, 0x0000u, 12 * (j - half) / (h - half));
+}
+static int gloss_fill(uint16_t c, int32_t w, int32_t h)   /* bars and chips, not panels */
+{
+    return ux.gloss && (c == ux.theme || c == ux.sel) && h >= 14 && h <= 64 && w >= 16;
+}
+/* the fill of a picked row (row k's colour hc): a faint tint of it; CLASSIC: the track's colour, glossy (white text) */
+static uint16_t ux_row_sel(uint16_t hc) { return ux.gloss ? ux.theme : ux_mix(ux.bg, hc, 18); }
 static void cv_rrect(int32_t x, int32_t y, int32_t w, int32_t h, int32_t r, uint16_t c, uint16_t under)
 {
     int32_t i, j;
     if(!cv_top)GFX_HOOK_CELL(x, y + cv_oy, x + w, y + h + cv_oy);   /* (the lint: what is drawn on it stays inside it) */
     if (r > w / 2) r = w / 2;
     if (r > h / 2) r = h / 2;
+    if (gloss_fill(c, w, h)) {                          /* row by row, the corners anti-aliased in the row's colour */
+        for (j = 0; j < h; j++) {
+            uint16_t rc = gloss_row(c, j, h);
+            int32_t cj = j < r ? j : h - 1 - j < r ? h - 1 - j : -1;
+            if (cj < 0) { cv_rect(x, y + j, w, 1, rc); continue; }
+            cv_rect(x + r, y + j, w - 2 * r, 1, rc);
+            for (i = 0; i < r; i++) {
+                uint32_t a = rr_cov(r, i, cj);
+                uint16_t px = a >= 16u ? rc : a == 0u ? under : ux_mix(under, rc, (int32_t)(a * 100u / 16u));
+                cv_pset(x + i, y + j, px);
+                cv_pset(x + w - 1 - i, y + j, px);
+            }
+        }
+        return;
+    }
     if (r < 1) {
         cv_rect(x, y, w, h, c);
         return;

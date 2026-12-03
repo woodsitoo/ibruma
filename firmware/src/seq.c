@@ -857,6 +857,11 @@ static void keyboard_block(void)
                 kb_layer |= 1u << k;
                 continue;
             }
+            if (!song.grid && k < CSEL_N && chord_keys_on(&trk[kb_trk[k]])) {   /* CHRD KEYS: F3..B3 choose */
+                kb_note[k] = KB_SILENT;           /* the chord (chord_keys.c) */
+                chord_keys_down(k);
+                continue;
+            }
             if (song.grid == 2u)                  /* NAME / pattern selection: keys belong to the UI */
                 kb_note[k] = KB_SILENT;
             else if (song.grid)                   /* the DRUM grid: a lane key plays its lane, the rest are the UI's */
@@ -876,6 +881,10 @@ static void keyboard_block(void)
             }
             if ((kb_layer >> k) & 1u) {
                 kb_layer &= ~(1u << k);
+                continue;
+            }
+            if ((kb_csel >> k) & 1u) {            /* a chord key let go (CHRD KEYS) */
+                chord_keys_up(k);
                 continue;
             }
             if (kb_note[k] == KB_SILENT)

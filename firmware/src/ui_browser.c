@@ -99,14 +99,14 @@ static void browser_list(uint32_t cur, uint32_t total)
                     if (src == ENGI_PROPHET)                /* (the Prophet's own name, whole) */
                         str_cpy(nm, eng_preset(ENGINES[ENGI_PROPHET], k)->name, sizeof nm);
                     if (!r) {                               /* the card: the name, its engine, its star */
-                        uint16_t bg = out ? T_SURF : ux_mix(T_BG, hc, 18);
+                        uint16_t bg = out ? T_SURF : ux_row_sel(hc), gi = ux.gloss && !out;   /* (CLASSIC: white on blue) */
                         uint32_t e = src_engine(src, k);
                         y = 2 * BR_ROW;
                         cv_rrect(BOX_X, y, BOX_W, BR_CARD - 2, 8, bg, T_BG);
                         cv_free_text(12, ty_y(y + 18, ty_fit(tf, nm[0] ? nm : tag, 196)), ty_fit(tf, nm[0] ? nm : tag, 196),
-                                     nm[0] ? nm : tag, out ? T_MID : T_TEXT, bg, 196);
-                        cv_text_on(12, ty_y(y + 42, lf), lf, ENGINES[eng_idx(e)]->name, out ? T_MID : hc, bg);
-                        cv_icon_mid(212, y + 42, 16, fav ? ICON_X_STAR : ICON_X_STAR_O, fav ? hc : T_DIM, bg);
+                                     nm[0] ? nm : tag, out ? T_MID : gi ? T_INK : T_TEXT, bg, 196);
+                        cv_text_on(12, ty_y(y + 42, lf), lf, ENGINES[eng_idx(e)]->name, out ? T_MID : gi ? T_INK : hc, bg);
+                        cv_icon_mid(212, y + 42, 16, fav ? ICON_X_STAR : ICON_X_STAR_O, gi ? T_INK : fav ? hc : T_DIM, bg);
                         continue;
                     }
                     cv_free_text(12, ty_y(y + BR_ROW / 2 - 1, ty_fit(tf, nm[0] ? nm : tag, 220)), ty_fit(tf, nm[0] ? nm : tag, 220),

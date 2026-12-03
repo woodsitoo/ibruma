@@ -2294,7 +2294,7 @@ static void library_note_sweep(const char *out)
     }
 }
 #ifndef UI_RENDER_SHOW
-#define UI_RENDER_SHOW 3u
+#define UI_RENDER_SHOW 2u
 #endif
 /* Every named punch lane and endpoint, in both fonts and all palettes.
  * Include long patterns, triplets, overlaps, repeats, rests and continuations. */
@@ -2354,7 +2354,7 @@ int main(int argc, char **argv)
     const char *out = argc > 1 ? argv[1] : "build/ui_new";
     char path[600];
     uint32_t p, s;
-    static const char *const SHOW[] = {"NIGHT", "DAY", "CONTRAST", "SUNSET", "OCEAN", "NEON", "CANDY", "LO-FI", "GRAY"};
+    static const char *const SHOW[] = {"BRUMA", "CLASSIC", "NIGHT", "DAY", "CONTRAST", "SUNSET", "OCEAN", "NEON", "CANDY", "LO-FI", "GRAY"};
     snprintf(path, sizeof path, "%s/report.txt", out);
     rep = fopen(path, "w");
     if (!rep) { fprintf(stderr, "cannot write %s\n", path); return 1; }

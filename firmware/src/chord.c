@@ -15,7 +15,7 @@
  * key, mchord for a MIDI note) and its release ends exactly those, so CHRD / VOIC changed while it is held
  * leave nothing hanging. A note several sources hold sounds once and ends with the last of them. */
 /* Append modes: these values are stored in songs, presets and editor files. */
-enum { CH_OFF, CH_DIA3, CH_DIA7, CH_MAJ, CH_MIN, CH_DOM7, CH_MAJ7, CH_MIN7, CH_SUS4, CH_POW, CH_AUTO, CH_MELODY };
+enum { CH_OFF, CH_DIA3, CH_DIA7, CH_MAJ, CH_MIN, CH_DOM7, CH_MAJ7, CH_MIN7, CH_SUS4, CH_POW, CH_AUTO, CH_MELODY, CH_KEYS };
 enum { VC_CLOSE, VC_OPEN, VC_INV1, VC_INV2, VC_BASS };
 #define CHORD_MAX 4u
 #define MCHORD_N 24u                     /* MIDI notes held as chords at once (more: their root alone) */
@@ -46,14 +46,17 @@ static int chord_kit(const track_t *t)
 
 #include "chord_auto.c"
 #include "chord_melody.c"
+#include "chord_keys.c"
 
 /* the tones of the chord (semitones above *root, ascending, iv[0] = 0) -> their number; DIA may move *root
  * down onto the scale */
 static uint32_t chord_tones(const track_t *t, uint32_t mode, int32_t *root, int32_t *iv)
 {
     uint32_t n = 0, i;
+    if (mode == CH_KEYS && !micro_active(t))
+        return chord_keys_tones(t, root, iv);
     if (micro_active(t)) {
-        if (mode < CH_MAJ) {
+        if (mode < CH_MAJ || mode == CH_KEYS) {      /* KEYS on a microtonal scale: its triads */
             n = mode == CH_DIA7 ? 4u : 3u;
             for (i = 0; i < n; i++) iv[i] = 2 * (int32_t)i;
         } else {
@@ -109,7 +112,7 @@ static uint32_t chord_make(const track_t *t, uint32_t root, uint8_t *out, int32_
     *maskp = 0;
     int automatic = mode == CH_AUTO || mode == CH_MELODY;
     if (automatic && micro_scale(t)) *maskp = 1;
-    if (!mode || mode > CH_MELODY || chord_kit(t) || (automatic && micro_scale(t))) {
+    if (!mode || mode > CH_KEYS || chord_kit(t) || (automatic && micro_scale(t))) {
         out[0] = (uint8_t)root;
         return 1;
     }
@@ -215,6 +218,20 @@ static void chord_name(char *b, uint32_t root, uint32_t mask)
         x = "sus2";
     } else
         q = "5";
+    if (((mask >> 2) & 1u) && (mi || ma || ((mask >> 5) & 1u))) {   /* a 9th over a third or a sus4 (CHRD KEYS) */
+        static const char *const NINE[][2] = {      /* (at most 7 characters with a sharp root) */
+            {"", "add9"}, {"m", "madd9"}, {"7", "9"}, {"maj7", "maj9"}, {"m7", "m9"}, {"mM7", "mM9"},
+            {"6", "6/9"}, {"m6", "m6/9"}, {"m7b5", "m9b5"}, {"dim", "dim9"}, {"dim7", "dim9"},
+            {"aug", "aug9"}, {"+7", "+9"}, {"+M7", "+M9"},
+        };
+        uint32_t i;
+        if (*x) {                                   /* sus4: 9sus4, or sus2 and sus4 together */
+            if (m7) q = "9";
+            else { q = "sus24"; x = ""; }
+        } else
+            for (i = 0; i < NELEM(NINE); i++)
+                if (str_eq(q, NINE[i][0])) { q = NINE[i][1]; break; }
+    }
     str_cpy(b + str_len(b), q, 12 - str_len(b));
     str_cpy(b + str_len(b), x, 12 - str_len(b));
 }

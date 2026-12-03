@@ -167,14 +167,14 @@ static int32_t menu_document(int32_t y, int draw)
 {
     uint32_t i;
     if (draw) {                                       /* (docs/design: mock/r6_pages About, the large type) */
-        cv_text(6, y + 2, TY_HR, "Melodee", T_THEME);
+        cv_text(6, y + 2, TY_HR, "iBr\xFCma", T_THEME);
         cv_text(6, y + 60, TY_TX, MELODEE_VERSION, T_TEXT);
         cv_text(6, y + 86, TY_LB, __DATE__, T_MID);
         draw_about_qr(158, y + 66);
     }
-    y = menu_text("Multi-engine synthesizer", y + 146, T_SEC, draw);
-    y = menu_text("\xA9 2026 Kerem Kilic, Ellic Studio", y + 6, T_TEXT, draw);
-    y = menu_text("Based on Felucca by Leo Kuroshita, H\xFCgelton Instruments", y, T_TEXT, draw);
+    y = menu_text("Chord synthesizer by Bruma", y + 146, T_SEC, draw);
+    y = menu_text("Based on Melodee \xA9 2026 Kerem Kilic, Ellic Studio", y + 6, T_TEXT, draw);
+    y = menu_text("and Felucca by Leo Kuroshita, H\xFCgelton Instruments", y, T_TEXT, draw);
     y = menu_text("GPL-3.0-only", y, T_TEXT, draw);
     y = menu_text("keremimo.github.io/melodee", y, T_MID, draw);
     y = menu_text("CREDITS", y + 14, T_THEME, draw) + 8;
@@ -192,7 +192,7 @@ static int32_t menu_document(int32_t y, int draw)
     y = menu_text("Fonts and icons: their licences travel with the source and the release files.", y, T_TEXT, draw);
     y = menu_text("NO WARRANTY", y, T_TEXT, draw);
     y = menu_text("Full notices in source:", y + 8, T_TEXT, draw);
-    y = menu_text("github.com/keremimo/melodee", y, T_MID, draw);
+    y = menu_text("github.com/woodsitoo/ibruma", y, T_MID, draw);
     return y + 4;
 }
 static int32_t menu_scroll_max(void)
@@ -345,11 +345,14 @@ static void draw_menu(void)
                 if (i == MI_COLOR) {                        /* the palette's four track colours as swatches */
                     uint32_t k;
                     int32_t x;
-                    uint16_t bg = sel ? ux_mix(T_BG, T_KNOB(i), 18) : T_BG;
+                    uint16_t bg = sel ? ux_row_sel(T_KNOB(i)) : T_BG;
                     menu_words(v, UI_PALETTES[settings.palette % NPALETTES].name, sizeof v);
                     x = row_draw(y, w, v, T_TEXT, sel, 0, i) - 10 - 16 * 4;
                     for (k = 0; k < 4u; k++)
-                        cv_rrect(x + 16 * (int32_t)k + 2, y + MENU_RH / 2 - 5, 10, 10, 3, T_TRK(k), bg);
+                    {
+                        if (sel && ux.gloss) cv_rrect(x + 16 * (int32_t)k + 1, y + MENU_RH / 2 - 6, 12, 12, 4, T_INK, bg);
+                        cv_rrect(x + 16 * (int32_t)k + 2, y + MENU_RH / 2 - 5, 10, 10, 3, T_TRK(k), sel && ux.gloss ? T_INK : bg);
+                    }
                 } else {
                     v[0] = 0;
                     if (value)

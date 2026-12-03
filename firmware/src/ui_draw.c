@@ -302,6 +302,7 @@ static void draw_head(void)
     if (!ui.force && sig == ui.head_sig) {
         if (ui.roll[ROLL_BPM].from[0] || moved) {       /* rolling, or snapped to the new value: the BPM's strip only */
             cv_begin(BPM_W, H_HEAD, T_BG);
+            ux_head_gloss(BPM_W, H_HEAD);
             roll_text(ROLL_BPM, 0, ty_y(H_HEAD / 2, TY_TX), b, ui.bpm_t ? T_ACCENT : T_TEXT);
             cv_blit(BPM_X, Y_HEAD);
         }
@@ -309,6 +310,7 @@ static void draw_head(void)
     }
     ui.head_sig = sig;
     cv_begin(240, H_HEAD, T_BG);
+    ux_head_gloss(240, H_HEAD);
     cv_icon_mid(5, H_HEAD / 2, 16, chain.running ? ICON_X_SONG : song.playing ? ICON_X_PLAY : ICON_X_STOP,
                 song.playing ? T_TEXT : T_MID, T_BG);
     roll_text(ROLL_BPM, BPM_X, ty_y(H_HEAD / 2, TY_TX), b, ui.bpm_t ? T_ACCENT : T_TEXT);
@@ -441,10 +443,11 @@ static void binary_badge(int32_t xc, int32_t y, int32_t h, const char *val, uint
 {
     int on = binary_value(val);
     int32_t w = text_w(TY_LB, on ? "ON" : "OFF") + 12;
-    uint16_t fill = on ? T_THEME : T_SURF;
-    cv_rrect(xc - w / 2, y, w, h, 6, on ? T_THEME : T_LINE, bg);
+    int inv = ux.gloss && bg == T_THEME;               /* (CLASSIC, on a picked row: white, the colour's text) */
+    uint16_t fill = on ? (inv ? T_INK : T_THEME) : T_SURF;
+    cv_rrect(xc - w / 2, y, w, h, 6, on ? fill : T_LINE, bg);
     if (!on) cv_rrect(xc - w / 2 + 1, y + 1, w - 2, h - 2, 5, fill, T_LINE);
-    cv_text_c(xc, ty_y(y + h / 2, TY_LB), TY_LB, on ? "ON" : "OFF", on ? T_INK : T_MID, fill);
+    cv_text_c(xc, ty_y(y + h / 2, TY_LB), TY_LB, on ? "ON" : "OFF", on ? (inv ? T_THEME : T_INK) : T_MID, fill);
 }
 static uint8_t stage_drop_rows;                         /* Stage's knobs dropping in: the cards' bottom rows only, 0 all */
 static void col_old_value(uint32_t c, char *ov)          /* the value card c drew before (in its cache key), 16 bytes */

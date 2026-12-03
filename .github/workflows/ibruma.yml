@@ -1,0 +1,66 @@
+name: iBrüma build
+
+# Builds iBrüma on every push to main (or by hand from the Actions tab) and keeps ibruma.fwsc as a download:
+# Actions > the run > Artifacts. Install it with M-Flasher (download mode: hold REC while switching on).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    env:
+      JIELI_TOOLCHAIN: ${{ github.workspace }}/.deps/jieli/toolchain
+      AC79_SDK: ${{ github.workspace }}/.deps/sdk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libharfbuzz-dev libfribidi-dev libraqm-dev
+          python -m pip install -r tools/requirements-build.txt
+      - uses: actions/cache@v4
+        with:
+          path: .deps
+          key: jieli-linux-sdk-d179b448-v1
+      - name: Fetch the pinned JieLi toolchain and AC79 SDK
+        run: |
+          if [ ! -x "$JIELI_TOOLCHAIN/pi32v2/bin/clang" ]; then
+            tools/get_toolchain.sh "$GITHUB_WORKSPACE/.deps/jieli"
+          fi
+          if [ ! -d "$AC79_SDK/.git" ]; then
+            git clone --depth 1 --branch AC79NN_SDK_V1.2.1_2023-12-13 https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git "$AC79_SDK"
+          fi
+          test "$(git -C "$AC79_SDK" rev-parse HEAD)" = d179b4484759423312073f5fbb232501aa491047
+      - name: Build
+        run: ./build.sh
+      - name: iBrüma's own checks (chord keys, boot splash)
+        run: |
+          mkdir -p build/host
+          cc -O1 -ffp-contract=off -w -Ibuild/gen -Ifirmware/src -o build/host/chord_test tests/chord_test.c -lm
+          build/host/chord_test
+          cc -O1 -w -Ibuild/gen -Ifirmware/src -o build/host/boot_splash_test tests/boot_splash_test.c
+          build/host/boot_splash_test
+      - name: Package
+        run: |
+          cp build/melodee.fwsc build/ibruma.fwsc
+          git rev-parse HEAD > build/ibruma-commit.txt
+          (cd build && sha256sum ibruma.fwsc > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ibruma-${{ github.run_number }}
+          path: |
+            build/ibruma.fwsc
+            build/SHA256SUMS
+            build/ibruma-commit.txt
+            LICENSE
+            LICENSING.md
+            LICENSES/

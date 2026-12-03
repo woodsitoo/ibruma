@@ -149,7 +149,7 @@ static void fm1_fault(const fm1_crash_t *c)
     fm1_audio_stop();
     scr_wake_now();
     lcd_fill(0, 0, 240, 240, UI_CRASH_BG);            /* fixed, outside the palettes */
-    draw_text_line(0, 10, 240, TY_TX, "Melodee crash", UI_CRASH_INK, UI_CRASH_BG, 1);   /* (large type) */
+    draw_text_line(0, 10, 240, TY_TX, "iBr\xFCma crash", UI_CRASH_INK, UI_CRASH_BG, 1);   /* (large type) */
     hexs(b, c->vec);
     draw_text_line(10, 48, 220, TY_TX, b, UI_CRASH_INK, UI_CRASH_BG, 0);
     hexs(b, c->pc);
@@ -220,10 +220,8 @@ static void fm1_main(void)
     fm1__pc_out(6,0);                         /* codec held quiet before flash and splash */
     settings_init();                           /* a readable default palette before loading flash */
     lcd_init();                                /* maintenance must be visible before any boot writes */
-    lcd_fill(0, 0, 240, 240, T_BG);
-    draw_text_box(0, 70, 240, TY_HR, "MELODEE", T_THEME, 1);   /* (large type) */
-    draw_text_box(0, 140, 240, TY_TX, "Starting up", T_MID, 1);
-    draw_text_box(0, 176, 240, TY_LB, MELODEE_VERSION, T_MID, 1);   /* (#86: the version at power-on) */
+    boot_splash();                             /* iBrüma: the logo out of the mist (boot_splash.c) */
+    draw_text_line(0, 222, 240, TY_LB, MELODEE_VERSION, splash_gray(96), 0, 1);   /* (#86: the version) */
     lcd_sync();
     dsp_tables_init();                        /* the RAM lookup tables (FM6), before anything renders */
     persist_boot();
@@ -237,10 +235,12 @@ static void fm1_main(void)
     settings_init();
     clock_boot();                             /* the voice budget at the clock found (never changed) */
     if (boot_work.state != 2u) {
-        lcd_fill(0, 0, 240, 240, T_BG);
-        draw_text_box(0, 70, 240, TY_HR, "MELODEE", T_THEME, 1);
-        draw_text_box(0, 140, 240, TY_TX, "Multi-engine synth", T_MID, 1);
-        draw_text_box(0, 176, 240, TY_LB, MELODEE_VERSION, T_MID, 1);
+        if (boot_work.total) {                /* a maintenance screen replaced the splash: back to it */
+            lcd_fill(0, 0, 240, 240, 0);
+            boot_splash_frame(SPLASH_FRAMES - 1u);
+            draw_text_line(0, 222, 240, TY_LB, MELODEE_VERSION, splash_gray(96), 0, 1);
+        }
+        boot_progress(45);
     }
     if (melodee_dbg.magic != DBG_MAGIC) {
         memset(&melodee_dbg, 0, sizeof melodee_dbg);
@@ -286,6 +286,8 @@ static void fm1_main(void)
     }
     glo_restore();                            /* CLK TUNE MIDI ROUT as last used, */
     project_boot();                           /* then the BOOT project or the template (theirs win, not CLK) */
+    if (boot_work.state != 2u)
+        boot_progress(100);
     fm1_delay_ms(400);
     fm1_audio_unmute();                       /* the codec settled on silent I2S since audio_init: no cold-boot click */
     if (boot_work.state != 2u)

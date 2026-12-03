@@ -79,6 +79,7 @@ static uint8_t res_ok;                  /* res.c: installed and this build's; el
 #include "libc.c"
 #include "lcd.c"
 #include "gfx.c"
+#include "boot_splash.c"
 
 /* ----------------------------------------------------------- sound --- */
 #include "core.h"

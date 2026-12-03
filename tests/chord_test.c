@@ -493,9 +493,93 @@ static int strum_storage(void)
     return bad;
 }
 
+/* CHRD KEYS (chord_keys.c): F3..B3 choose the chord (6 DIM m7 MIN M7 MAJ 9), C4 up plays the root */
+#define K_F3 0u
+#define K_FS3 1u
+#define K_G3 2u
+#define K_GS3 3u
+#define K_A3 4u
+#define K_AS3 5u
+#define K_B3 6u
+static int gated_is(const track_t *t, const uint8_t *want)
+{
+    uint32_t i;
+    for (i = 0; want[i]; i++) if (!gate_note(t, want[i])) return 0;
+    return ngated(t) == i;
+}
+static int keys_chord_mode(void)
+{
+    int bad = 0;
+    track_t *t = &trk[0];
+    reset();
+    t->p[P_CHRD] = CH_KEYS; t->p[P_VOIC] = VC_CLOSE;
+    key_down(K_AS3);
+    bad += check("KEYS: a chord key alone is silent, sends no MIDI", !ngated(t) && mo_w == 0u && chord_sel == 1u << CSEL_MAJ);
+    key_down(K_D4);
+    bad += check("  MAJ + D4: D major (D F# A)", gated_is(t, (const uint8_t[]){62, 66, 69, 0}) && name_is(62, "D"));
+    key_up(K_D4); key_up(K_AS3);
+    bad += check("  both up: silent, nothing held", !ngated(t) && !chord_sel && !kb_csel);
+    key_down(K_D4);
+    bad += check("  no chord key: the scale's triad (C major, D: Dm)", gated_is(t, (const uint8_t[]){62, 65, 69, 0}));
+    key_up(K_D4);
+    key_down(K_AS3); key_down(K_A3);
+    bad += check("  MAJ + M7 on C: Cmaj7", chord_is(60, (const uint8_t[]){60, 64, 67, 71}) && name_is(60, "Cmaj7"));
+    key_up(K_A3); key_down(K_G3);
+    bad += check("  MAJ + m7 on G: G7", chord_is(67, (const uint8_t[]){67, 71, 74, 77}) && name_is(67, "G7"));
+    key_up(K_G3); key_down(K_B3);
+    bad += check("  MAJ + 9 on C: Cadd9 (C E G D)", chord_is(60, (const uint8_t[]){60, 64, 67, 74}) && name_is(60, "Cadd9"));
+    key_down(K_G3);
+    bad += check("  MAJ + m7 + 9 on C: C9, the fifth dropped (C E Bb D)", chord_is(60, (const uint8_t[]){60, 64, 70, 74}) && name_is(60, "C9"));
+    key_up(K_G3); key_up(K_B3); key_up(K_AS3);
+    key_down(K_GS3); key_down(K_G3); key_down(K_B3);
+    bad += check("  MIN + m7 + 9 on A: Am9 (A C G B)", chord_is(57, (const uint8_t[]){57, 60, 67, 71}) && name_is(57, "Am9"));
+    key_up(K_G3); key_up(K_B3);
+    key_down(K_AS3);
+    bad += check("  MIN + MAJ: sus4 (C F G)", chord_is(60, (const uint8_t[]){60, 65, 67, 0}) && name_is(60, "Csus4"));
+    key_down(K_G3);
+    bad += check("  sus4 + m7: C7sus4", chord_is(60, (const uint8_t[]){60, 65, 67, 70}) && name_is(60, "C7sus4"));
+    key_up(K_G3); key_up(K_GS3); key_up(K_AS3);
+    key_down(K_FS3);
+    bad += check("  DIM on B: Bdim", chord_is(71, (const uint8_t[]){71, 74, 77, 0}) && name_is(71, "Bdim"));
+    key_down(K_G3);
+    bad += check("  DIM + m7: Bm7b5", name_is(71, "Bm7b5"));
+    key_up(K_G3); key_down(K_F3);
+    bad += check("  DIM + 6: Bdim7", chord_is(71, (const uint8_t[]){71, 74, 77, 80}) && name_is(71, "Bdim7"));
+    key_up(K_F3); key_down(K_AS3);
+    bad += check("  DIM + MAJ: Caug", chord_is(60, (const uint8_t[]){60, 64, 68, 0}) && name_is(60, "Caug"));
+    key_down(K_GS3);
+    bad += check("  DIM + MIN + MAJ: C5", chord_is(60, (const uint8_t[]){60, 67, 0}) && name_is(60, "C5"));
+    key_up(K_FS3); key_up(K_GS3);
+    key_down(K_F3); key_down(K_B3);
+    bad += check("  MAJ + 6 + 9: C6/9", name_is(60, "C6/9"));
+    key_up(K_F3); key_up(K_B3);
+    t->p[P_VOIC] = VC_INV1;
+    bad += check("  VOIC INV1 voices it: C major as E G C", chord_is(60, (const uint8_t[]){64, 67, 72, 0}));
+    t->p[P_VOIC] = VC_CLOSE;
+    key_down(K_C4);
+    bad += check("  held chord key + C4: C E G sound", gated_is(t, (const uint8_t[]){60, 64, 67, 0}));
+    t->p[P_CHRD] = CH_DIA3;                                        /* mode changed while both held */
+    key_up(K_AS3);
+    bad += check("  a chord key's release after CHRD changed: still the selection's, the chord stays",
+                 !chord_sel && !kb_csel && gated_is(t, (const uint8_t[]){60, 64, 67, 0}));
+    key_up(K_C4);
+    bad += check("  C4 up: silent", !ngated(t));
+    t->p[P_CHRD] = CH_DIA3;
+    key_down(K_AS3);
+    bad += check("other modes: F3..B3 play notes as before (A#3 in C major DIA3: Am)", gated_is(t, (const uint8_t[]){57, 60, 64, 0}) && !chord_sel);
+    key_up(K_AS3);
+    t->p[P_CHRD] = CH_KEYS;
+    midi(0x90, 60, 100);
+    bad += check("  MIDI IN with no chord key: the scale's triad (C E G)", gated_is(t, (const uint8_t[]){60, 64, 67, 0}));
+    midi(0x80, 60, 0);
+    bad += check("  MIDI note off: silent", !ngated(t));
+    t->p[P_CHRD] = CH_OFF;
+    return bad;
+}
+
 int main(void)
 {
-    int bad = theory() + shapes_voicings() + keys() + arp_rec() + midi_in() + kits() + strumming() + strum_storage();
+    int bad = theory() + shapes_voicings() + keys() + arp_rec() + midi_in() + kits() + strumming() + strum_storage() + keys_chord_mode();
     printf("%s\n", bad ? "CHORD TEST FAILED" : "chord keys test passed");
     return bad != 0;
 }
