@@ -18,6 +18,11 @@
  * is added only when its note is in the scale; anything else changes nothing, and its key's light is dark
  * (chord_scale_avail). So in C major on D: MIN, m7, 9, SUS (sus4 and sus2) and 6 sound, MAJ, DIM and M7 do not.
  *
+ * SCALE+ (CH_BORROW): the scale by default, borrowing on request. The keys in the scale play its chords, the
+ * chord keys work freely there (as KEYS: MIN on F in C major is F minor, the iv borrowed from C minor); the keys
+ * outside the scale stay dark but play the chords borrowed from the parallel key (chord_borrow): in C major
+ * Db (bII, Neapolitan), Eb (bIII), F#dim (#iv, passing), Ab (bVI), Bb (bVII); in A minor Bb (bII), C#m (iii of
+ * A major), F#m (vi), G#dim (vii).
  * A chord key pressed or let go while a root is held changes that chord at once: only the tones that differ
  * start or end (seq.c key_revoice), so C held, then 9: D joins the ringing C E G. A MIDI note into the track uses
  * the keys held when it starts. VOIC (CLOSE, OPEN, INV1, INV2, +OCT) voices the result. */
@@ -29,9 +34,12 @@ static uint32_t kb_csel;                  /* the keys pressed as chord keys: the
 
 static int chord_keys_on(const track_t *t)
 {
-    return (t->p[P_CHRD] == CH_KEYS || t->p[P_CHRD] == CH_SCALE) && !chord_kit(t) && !micro_active(t);
+    return t->p[P_CHRD] >= CH_KEYS && t->p[P_CHRD] <= CH_BORROW && !chord_kit(t) && !micro_active(t);
 }
-static int chord_scale_on(const track_t *t) { return t->p[P_CHRD] == CH_SCALE && chord_keys_on(t); }
+static int chord_scale_on(const track_t *t)
+{
+    return (t->p[P_CHRD] == CH_SCALE || t->p[P_CHRD] == CH_BORROW) && chord_keys_on(t);
+}
 
 static void chord_keys_down(uint32_t k) { kb_csel |= 1u << k; chord_sel |= (uint8_t)(1u << k); }
 static void chord_keys_up(uint32_t k) { kb_csel &= ~(1u << k); chord_sel &= (uint8_t)~(1u << k); }
@@ -42,8 +50,30 @@ static uint32_t chord_scale_key(const track_t *t, uint32_t k)
 {
     int32_t n = 53 + (int32_t)k + 12 * input_octave(t) + t->p[P_TRANS];
     if (k < CSEL_N || !chord_scale_on(t)) return ~0u;
-    if (n < 0 || n > 127 || !((scale_mask(t) >> (uint32_t)((n - t->p[P_ROOT] + 1200) % 12)) & 1u)) return KB_SILENT;
+    if (n < 0 || n > 127) return KB_SILENT;
+    if (!((scale_mask(t) >> (uint32_t)((n - t->p[P_ROOT] + 1200) % 12)) & 1u) && t->p[P_CHRD] != CH_BORROW)
+        return KB_SILENT;                               /* (SCALE+: outside, a borrowed chord) */
     return (uint32_t)n;
+}
+
+/* the chords degree d (of a 7-note scale) leads to: bit i = degree i; CK_FIRST the strongest (I -> IV V vi,
+ * ii -> V vii, iii -> vi IV, IV -> V I ii, V -> I vi, vi -> ii IV, vii -> I iii; the view's threads, its strip) */
+static const uint8_t CK_NEXT[7] = {0x38, 0x50, 0x28, 0x13, 0x21, 0x0A, 0x05};
+static const uint8_t CK_FIRST[7] = {4, 4, 5, 4, 0, 3, 0};
+
+/* the pitch class (0..11) of the strongest next chord's root after the track's last chord (the tonic before any),
+ * -1 when that chord is outside the scale: its keys shine brightest (ui_input.c play_key_led) */
+static int32_t chord_next_pc(const track_t *t)
+{
+    uint32_t k = trk_index(t), mask = scale_mask(t), pc, i, d = 0, count = 0, nx;
+    pc = ((chord_last[k].n ? chord_last[k].root : 60u) + 1200u - (uint32_t)t->p[P_ROOT]) % 12u;
+    if (!chord_last[k].n) pc = 0;
+    if (!((mask >> pc) & 1u)) return -1;
+    for (i = 0; i < 12u; i++) if ((mask >> i) & 1u) { if (i < pc) d++; count++; }
+    nx = count == 7u ? CK_FIRST[d] : (d + 1u) % (count ? count : 1u);
+    for (i = 0, d = 0; i < 12u; i++)
+        if ((mask >> i) & 1u && d++ == nx) return (int32_t)((i + (uint32_t)t->p[P_ROOT]) % 12u);
+    return -1;
 }
 
 /* x semitones above root are in the track's scale */
@@ -69,6 +99,21 @@ static uint32_t chord_scale_avail(const track_t *t, int32_t root)
     return a;
 }
 
+/* SCALE+: the triad borrowed for root r, outside the scale: the parallel key's (major <-> natural minor) triad on
+ * it when it is in that key, bII a major triad (Neapolitan), anything else diminished (a passing chord) */
+static void chord_borrow(const track_t *t, int32_t r, int32_t *third, int32_t *fifth)
+{
+    static const uint16_t AEOLIAN = 0x5ADu, IONIAN = 0xAB5u;     /* 0 2 3 5 7 8 10, 0 2 4 5 7 9 11 */
+    uint32_t pc = (uint32_t)(r - t->p[P_ROOT] + 1200) % 12u, other = (scale_mask(t) >> 4) & 1u ? AEOLIAN : IONIAN;
+    uint32_t deg[7], c = 0, i, at = 0;
+    if (pc == 1u) { *third = 4; *fifth = 7; return; }
+    if (!((other >> pc) & 1u)) { *third = 3; *fifth = 6; return; }
+    for (i = 0; i < 12u; i++)
+        if ((other >> i) & 1u) { if (i == pc) at = c; deg[c++] = i; }
+    *third = (int32_t)deg[(at + 2u) % 7u] + 12 * (int32_t)((at + 2u) / 7u) - (int32_t)pc;
+    *fifth = (int32_t)deg[(at + 4u) % 7u] + 12 * (int32_t)((at + 4u) / 7u) - (int32_t)pc;
+}
+
 /* the tones of the chord the held keys choose on *root (semitones above it, ascending, iv[0] = 0) -> their
  * number (1..CHORD_MAX); with no type held *root may move down onto the scale (DIA3) */
 static uint32_t chord_keys_tones(const track_t *t, int32_t *root, int32_t *iv)
@@ -90,7 +135,10 @@ static uint32_t chord_keys_tones(const track_t *t, int32_t *root, int32_t *iv)
         (sc && ((third >= 0 && !chord_in_scale(t, r, third)) || (fifth >= 0 && !chord_in_scale(t, r, fifth))))) {
         third = m > 1u ? d[1] : -1;                              /* no type, or not in the scale: the triad */
         fifth = m > 2u ? d[2] : -1;
-        *root = r = q;
+        if (t->p[P_CHRD] == CH_BORROW && !chord_in_scale(t, *root, 0))
+            chord_borrow(t, *root, &third, &fifth);              /* SCALE+ outside the scale: borrowed, in place */
+        else
+            *root = r = q;
     }
     tone[n++] = 0;
     if (third >= 0) tone[n++] = third;

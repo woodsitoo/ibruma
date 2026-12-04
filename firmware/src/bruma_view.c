@@ -17,6 +17,8 @@
  *                 icon of the emotion it would bring (bv_icon: a sun joy, a drop melancholy, a bolt tension, a
  *                 crescent mystery, an arrow a pull onward, a heart tenderness, a ring open, a square power) and its
  *                 name in its colour.
+ *   the map       the last eight chords along the bottom edge in their colours, oldest left and faintest: the
+ *                 emotional arc of the progression.
  *   the words     while a chord sounds: its name at the top left, its degree as a numeral at the top right.
  *   the threads   from the creature to the chords it leads to (I -> IV V vi, ii -> V vii, iii -> vi IV, IV -> V I ii,
  *                 V -> I vi, vi -> ii IV, vii -> I iii), sparks running along them, the strongest the thickest;
@@ -27,9 +29,9 @@
 #include "boot_logo.h"
 
 #define BV_CX 120
-#define BV_CY 52
+#define BV_CY 56
 #define BV_RX 94                                 /* the orbit */
-#define BV_RY 34
+#define BV_RY 32
 #define BV_N 40                                  /* the creature's outline: points */
 static uint8_t bv_morph;                         /* 0: the Ü, 16: the chord's creature */
 enum { BV_REST, BV_MOVE, BV_TENSE, BV_OUT };
@@ -58,20 +60,10 @@ static int32_t bv_atan(int32_t dx, int32_t dy)              /* the angle of (dx,
     if (dy < 0) a = 256 - a;
     return a & 255;
 }
-static uint32_t bv_isqrt(uint32_t v)
-{
-    uint32_t r = 0, b = 1u << 30;
-    while (b > v) b >>= 2;
-    while (b) {
-        if (v >= r + b) { v -= r + b; r = (r >> 1) + b; } else r >>= 1;
-        b >>= 2;
-    }
-    return r;
-}
 
 /* the chords degree d (of a 7-note scale) leads to: bit i = degree i; the first named is the strongest */
-static const uint8_t BV_NEXT[7] = {0x38, 0x50, 0x28, 0x13, 0x21, 0x0A, 0x05};
-static const uint8_t BV_FIRST[7] = {4, 4, 5, 4, 0, 3, 0};
+#define BV_NEXT CK_NEXT                          /* (chord_keys.c: shared with the keys' lights) */
+#define BV_FIRST CK_FIRST
 static const uint8_t BV_ROLE[7] = {BV_REST, BV_MOVE, BV_REST, BV_MOVE, BV_TENSE, BV_REST, BV_TENSE};
 
 /* root's degree in the track's scale (0..count-1), -1 outside it */
@@ -122,14 +114,15 @@ static uint32_t bv_deg_mask(const track_t *t, uint32_t i)
     return m;
 }
 /* the chord's degree as a numeral: upper case major, lower case minor, \xB0 diminished, + augmented, 7 */
-static void bv_roman(char *b, int32_t d, uint32_t m)
+static void bv_roman(char *b, int32_t d, uint32_t m, uint32_t pc)
 {
     static const char *const R[7] = {"I", "II", "III", "IV", "V", "VI", "VII"};
+    static const char *const C[12] = {"I", "bII", "II", "bIII", "III", "IV", "#IV", "V", "bVI", "VI", "bVII", "VII"};
     uint32_t mi = (m >> 3) & 1u, i = 0, dim = mi && (m >> 6) & 1u && !((m >> 7) & 1u);
     b[0] = 0;
-    if (d < 0 || d > 6) return;
-    str_cpy(b, R[d], 8);
-    if (mi) for (i = 0; b[i]; i++) b[i] = (char)(b[i] + 32);
+    if (d > 6) return;
+    str_cpy(b, d < 0 ? C[pc % 12u] : R[d], 8);           /* outside the scale (SCALE+ borrows): by its pitch */
+    if (mi) for (i = 0; b[i]; i++) if (b[i] == 'I' || b[i] == 'V') b[i] = (char)(b[i] + 32);
     if (dim) str_cpy(b + str_len(b), "\xB0", 2);
     else if ((m >> 4) & 1u && (m >> 8) & 1u && !((m >> 7) & 1u)) str_cpy(b + str_len(b), "+", 2);
     if ((m >> 10) & 1u || (m >> 11) & 1u) str_cpy(b + str_len(b), "7", 2);
@@ -221,25 +214,32 @@ static uint32_t bv_logo_at(int32_t x, int32_t y)
     b = boot_logo[my * ((BOOT_LOGO_W + 1u) / 2u) + mx / 2u];
     return mx & 1u ? b & 15u : b >> 4;
 }
+static const uint16_t BV_SQRT[145] = {0, 32, 45, 55, 64, 72, 78, 85, 91, 96, 101, 106, 111, 115, 120, 124, 128, 132, 136, 139, 143, 147, 150, 153, 157, 160, 163, 166, 169, 172, 175, 178, 181, 184, 187, 189, 192, 195, 197, 200, 202, 205, 207, 210, 212, 215, 217, 219, 222, 224, 226, 229, 231, 233, 235, 237, 239, 242, 244, 246, 248, 250, 252, 254, 256, 258, 260, 262, 264, 266, 268, 270, 272, 273, 275, 277, 279, 281, 283, 284, 286, 288, 290, 292, 293, 295, 297, 298, 300, 302, 304, 305, 307, 309, 310, 312, 314, 315, 317, 318, 320, 322, 323, 325, 326, 328, 329, 331, 333, 334, 336, 337, 339, 340, 342, 343, 345, 346, 348, 349, 351, 352, 353, 355, 356, 358, 359, 361, 362, 363, 365, 366, 368, 369, 370, 372, 373, 375, 376, 377, 379, 380, 381, 383, 384};   /* sqrt(t / 64) x 256 */
 static void bv_morph_draw(int32_t r0, uint32_t m, int32_t te, uint32_t f, uint32_t p, uint16_t c, uint16_t bg)
 {
     int32_t q = (int32_t)p * 16, e = q * q * (768 - 2 * q) / 65536;   /* 0..256, eased */
     int32_t x, y, lx0 = BV_CX - BV_FIELD / 2, ly0 = BV_CY - BV_FIELD / 2 + bv_sin((int32_t)(f / 3u)) * 2 / 1024;
     uint16_t cc = ux_mix(T_TEXT, c, e * 100 / 256), halo = ux_mix(bg, cc, 22 * e / 256);
     uint16_t body = ux_mix(bg, cc, 100 - 38 * e / 256), core = cc;
-    int32_t ext = e ? 58 : BV_FIELD / 2 + 2;
-    for (y = BV_CY - ext; y <= BV_CY + ext; y++) {
-        if (y < 0 || y >= graph_h) continue;
+    int32_t ext = e ? 58 : BV_FIELD / 2 + 2, y0 = BV_CY - ext, y1 = BV_CY + ext;
+    int32_t r2[64];                                       /* the creature's radius squared (px^2) in 64 directions */
+    if (e)
+        for (x = 0; x < 64; x++) {
+            int32_t rr = bv_radius(x * 4, m, te, f, r0) / 16;
+            r2[x] = rr > 1 ? rr * rr : 1;
+        }
+    if (y0 < (int32_t)cv_top) y0 = (int32_t)cv_top;           /* only this band's rows */
+    if (y1 >= (int32_t)(cv_top + cv_rows)) y1 = (int32_t)(cv_top + cv_rows) - 1;
+    if (y1 >= graph_h) y1 = graph_h - 1;
+    for (y = y0; y <= y1; y++) {
         for (x = BV_CX - ext; x <= BV_CX + ext; x++) {
             int32_t L = 0, B = 0, F, lx = x - lx0, ly = y - ly0;
             if (lx >= 0 && ly >= 0 && lx < BV_FIELD && ly < BV_FIELD)   /* the logo, softened: four samples */
                 L = (int32_t)(bv_logo_at(lx * 2, ly * 2) + bv_logo_at(lx * 2 + 1, ly * 2) + bv_logo_at(lx * 2, ly * 2 + 1) +
                               bv_logo_at(lx * 2 + 1, ly * 2 + 1)) * 256 / 60;
-            if (e) {
-                int32_t dx = x - BV_CX, dy = y - BV_CY;
-                int32_t d16 = (int32_t)bv_isqrt((uint32_t)(dx * dx + dy * dy) * 256u);
-                int32_t rr = bv_radius(bv_atan(dx, dy), m, te, f, r0);
-                B = 384 - d16 * 256 / (rr > 16 ? rr : 16);
+            if (e) {                                      /* B = 1.5 - distance / radius, from a table */
+                int32_t dx = x - BV_CX, dy = y - BV_CY, t = (dx * dx + dy * dy) * 64 / r2[bv_atan(dx, dy) >> 2];
+                B = t > 144 ? 0 : 384 - (int32_t)BV_SQRT[t];
                 B = B < 0 ? 0 : B > 256 ? 256 : B;
             }
             F = (L * (256 - e) + B * e) / 256;
@@ -370,7 +370,7 @@ static void graph_bruma(const track_t *t)
     spin = (int32_t)(f / 24u) * te / 100;                     /* the orbit turns faster when tense */
     /* the threads: to the chords it leads to, sparks running out along them */
     for (i = 0; i < count && i < 12u; i++) {
-        uint32_t ir = bv_role((int32_t)i, count), strong = count == 7u && d >= 0 && i == BV_FIRST[d];
+        uint32_t strong = count == 7u && d >= 0 && i == BV_FIRST[d];
         uint16_t tc = bv_emotion(bv_deg_mask(t, i));
         if (!((next >> i) & 1u) || (int32_t)i == d || p < 6u) continue;   /* (at rest: no threads) */
         bv_orbit(i, count, spin, &x, &y);
@@ -387,7 +387,7 @@ static void graph_bruma(const track_t *t)
     }
     /* the orbit: the scale's chords */
     for (i = 0; i < count && i < 12u; i++) {
-        uint32_t ir = bv_role((int32_t)i, count), lead = (next >> i) & 1u;
+        uint32_t lead = (next >> i) & 1u;
         uint16_t oc = bv_emotion(bv_deg_mask(t, i));
         int32_t bob = bv_sin((int32_t)(f / 2u + i * 9u)) * 2 / 1024;
         bv_orbit(i, count, spin, &x, &y);
@@ -403,11 +403,15 @@ static void graph_bruma(const track_t *t)
     if (p >= 8u) {                                            /* the chord's name and its degree, while it sounds */
         char nm[12], rn[8];
         chord_name(nm, (uint32_t)root, m);
-        bv_roman(rn, d, m);
+        bv_roman(rn, d, m, (uint32_t)(root + 1200 - t->p[P_ROOT]) % 12u);
         bv_icon(bv_kind(m), cv_text_on(12, ty_y(14, TY_TX), TY_TX, nm, T_TEXT, bg) + 10, 14, c, bg);
         if (rn[0]) cv_text_r(228, ty_y(14, TY_LB), TY_LB, rn, ux_mix(bg, T_TEXT, 62), bg);
     }
     bv_next_strip(t, d, count, bg);                           /* where to go next, and what each would feel like */
+    for (i = 0; i < CHORD_HIST; i++)                          /* the emotional map: the last chords, oldest left */
+        if (chord_hist[k][i])
+            cv_rect(4 + (int32_t)i * 29, graph_h - 3, 27, 3, ux_mix(bg, bv_emotion(chord_hist[k][i]),
+                                                                    30 + 70 * (int32_t)i / (int32_t)(CHORD_HIST - 1u)));
     if (p < 16u) {                                            /* the Ü, or the Ü melting into the creature */
         bv_morph_draw(r0, m, te, f, p, c, bg);
         return;

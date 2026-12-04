@@ -253,7 +253,7 @@ def main():
             data.append(b)
             sheet.append((s, n, img))
         flat = [v for b in data for v in b]
-        out += [f"#define AI{s}_N {len(data)}", ar.c_array(f"AI{s}_DATA", "uint8_t", flat, 24, "0x{:02x}"),
+        out += [f"#define AI{s}_N {len(data)}", ar.c_array(f"AI{s}_DATA", "uint8_t", flat, 24, "0x{:02x}", "MELODEE_RES"),
                 ar.c_array(f"AI{s}_IDX", "uint8_t", idx, 24), ""]
         tot += len(flat) + len(idx)
         print(f"icons {s}px: {len(data)} cells, {len(flat) + len(idx)} B")

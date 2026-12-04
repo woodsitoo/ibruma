@@ -22,6 +22,8 @@ static int32_t cv_icon_on(int32_t x, int32_t y, uint32_t size, uint32_t id, uint
     const uint8_t *dat = size == 24u ? AI24_DATA : size == 16u ? AI16_DATA : AI12_DATA;
     if (id >= ICON_COUNT)
         return 0;
+    if (!RES_OK())                                      /* (BRÜMA: the cells live in the resource region; not */
+        return (int32_t)size;                           /* installed: none drawn, the layout kept, ui_boot asks) */
     if (idx[id] == 0xFFu) {
         if (size == 12u || AI12_IDX[id] == 0xFFu)
             return 0;
@@ -39,7 +41,7 @@ static int32_t cv_icon_mid(int32_t x, int32_t cy, uint32_t size, uint32_t id, ui
     const uint8_t *idx = size == 24u ? AI24_IDX : size == 16u ? AI16_IDX : AI12_IDX;
     const uint8_t *dat = size == 24u ? AI24_DATA : size == 16u ? AI16_DATA : AI12_DATA;
     int32_t top = -1, bot = 0, r, k;
-    if (id < ICON_COUNT && idx[id] != 0xFFu) {
+    if (id < ICON_COUNT && idx[id] != 0xFFu && RES_OK()) {
         const uint8_t *c = dat + (uint32_t)idx[id] * (size * size / 2u);
         for (r = 0; r < (int32_t)size; r++)
             for (k = 0; k < (int32_t)size / 2; k++)

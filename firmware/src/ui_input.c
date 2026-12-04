@@ -425,6 +425,10 @@ static uint32_t play_key_led(const track_t *t, uint32_t k)
         return !chord_scale_on(t) || ((chord_scale_avail(t, (int32_t)root) >> k) & 1u) ? KL_DIM : KL_OFF;
     }
     n = kb_map(t, k);
+    if (chord_keys_on(t) && n < 128u && !((fm1_in.notes >> k) & 1u)) {   /* KEYS / SCALE: the suggested next chord's */
+        int32_t nx = chord_next_pc(t);                  /* root shines brightest, every octave (press it: that chord) */
+        if (nx >= 0 && (int32_t)(n % 12u) == nx) return KL_ON;
+    }
     if (((fm1_in.notes >> k) & 1u) || (n < 128u && ((live_held[ti][n >> 5] >> (n & 31u)) & 1u)))
         return KL_ON;
     if (n >= 128u)

@@ -9,11 +9,17 @@ What BRÜMA adds (SCL > CHORD, CHRD):
   DIM + MAJ aug, all three black keys a power chord); C4 up plays any root. No chord key: the scale's own triad.
 - **SCALE**: every chord stays in the scale. The keys from C4 keep their notes; only those in the scale play and
   light. The chord keys only change the chord when the result stays in the scale; the ones that would not are dark.
+- **SCALE+**: the scale by default, borrowing on request: the chord keys work freely on the scale's keys (MIN on F
+  in C major: F minor, the iv), and the dark keys outside play chords borrowed from the parallel key (Db bII, Eb bIII,
+  F#dim, Ab bVI, Bb bVII in C major).
+- **VOIC LEAD**: voice leading, each chord in the inversion and octave nearest the one before.
+- The suggested next chord's root keys shine brightest: press one to play it.
 - A chord key pressed or let go while a root is held changes the chord at once (only the differing notes).
 - **The living chord view** (CHORD page, KEYS and SCALE): no words. A mist creature shaped by the chord's quality,
   coloured by the emotion its kind carries (after Palmer et al. 2013 and Lahdelma & Eerola 2016: major yellow, minor
   grey blue, diminished dark red, ...), moving with its tension, the chord's name and degree over it while it sounds;
-  at rest the Ü of the logo, which melts into the creature; the scale's chords orbit it, threads
+  at rest the Ü of the logo, which melts into the creature; the next chords with their emotions' icons; the last
+  eight chords along the bottom edge (the emotional map); the scale's chords orbit it, threads
   with running sparks lead to the chords it wants to go to, a trail comes from the chord before.
 - **ARP patterns** (after ChoralRoot's PERF): ARP MODE ALBRT (Alberti), WALTZ, BROKN, CSCD (cascade), GALOP, SKIP,
   LADDR, DRIVE, SYNC (syncopated), BALLD (ballad) over the held chord, with accents; HARP runs three octaves. The

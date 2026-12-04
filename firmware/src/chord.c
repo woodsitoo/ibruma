@@ -15,8 +15,8 @@
  * key, mchord for a MIDI note) and its release ends exactly those, so CHRD / VOIC changed while it is held
  * leave nothing hanging. A note several sources hold sounds once and ends with the last of them. */
 /* Append modes: these values are stored in songs, presets and editor files. */
-enum { CH_OFF, CH_DIA3, CH_DIA7, CH_MAJ, CH_MIN, CH_DOM7, CH_MAJ7, CH_MIN7, CH_SUS4, CH_POW, CH_AUTO, CH_MELODY, CH_KEYS, CH_SCALE };
-enum { VC_CLOSE, VC_OPEN, VC_INV1, VC_INV2, VC_BASS };
+enum { CH_OFF, CH_DIA3, CH_DIA7, CH_MAJ, CH_MIN, CH_DOM7, CH_MAJ7, CH_MIN7, CH_SUS4, CH_POW, CH_AUTO, CH_MELODY, CH_KEYS, CH_SCALE, CH_BORROW };
+enum { VC_CLOSE, VC_OPEN, VC_INV1, VC_INV2, VC_BASS, VC_LEAD };
 #define CHORD_MAX 4u
 #define MCHORD_N 24u                     /* MIDI notes held as chords at once (more: their root alone) */
 
@@ -37,6 +37,8 @@ static mchord_t mchord[MCHORD_N];
  * root (bit i = i semitones, 0..11) */
 static struct { uint8_t root, n, note[CHORD_MAX]; uint16_t mask; uint8_t gen; } chord_last[NTRK];
 static struct { uint8_t root; uint16_t mask; } chord_prev[NTRK];   /* the chord before chord_last (BRÜMA's view) */
+#define CHORD_HIST 8u
+static uint16_t chord_hist[NTRK][CHORD_HIST];      /* the last chords' masks, newest last (BRÜMA's emotional map) */
 
 /* 1 = the track's keys are a kit: no chords */
 static int chord_kit(const track_t *t)
@@ -77,10 +79,10 @@ static uint32_t chord_dia_tones(const track_t *t, uint32_t mode, int32_t *root, 
 static uint32_t chord_tones(const track_t *t, uint32_t mode, int32_t *root, int32_t *iv)
 {
     uint32_t n = 0, i;
-    if ((mode == CH_KEYS || mode == CH_SCALE) && !micro_active(t))
+    if ((mode == CH_KEYS || mode == CH_SCALE || mode == CH_BORROW) && !micro_active(t))
         return chord_keys_tones(t, root, iv);
     if (micro_active(t)) {
-        if (mode < CH_MAJ || mode == CH_KEYS || mode == CH_SCALE) {      /* KEYS on a microtonal scale: its triads */
+        if (mode < CH_MAJ || mode >= CH_KEYS) {      /* KEYS on a microtonal scale: its triads */
             n = mode == CH_DIA7 ? 4u : 3u;
             for (i = 0; i < n; i++) iv[i] = 2 * (int32_t)i;
         } else {
@@ -118,7 +120,7 @@ static uint32_t chord_make(const track_t *t, uint32_t root, uint8_t *out, int32_
     *maskp = 0;
     int automatic = mode == CH_AUTO || mode == CH_MELODY;
     if (automatic && micro_scale(t)) *maskp = 1;
-    if (!mode || mode > CH_SCALE || chord_kit(t) || (automatic && micro_scale(t))) {
+    if (!mode || mode > CH_BORROW || chord_kit(t) || (automatic && micro_scale(t))) {
         out[0] = (uint8_t)root;
         return 1;
     }
@@ -158,6 +160,33 @@ static uint32_t chord_make(const track_t *t, uint32_t root, uint8_t *out, int32_
         iv[0] = -period;
         n++;
         break;
+    case VC_LEAD: {                                     /* BRÜMA: voice leading. The inversion and octave nearest
+                                                         * the track's chord before (each tone to its closest one
+                                                         * there, summed): the voices move as little as they can */
+        uint32_t k = trk_index(t), pn = chord_last[k].n, best = ~0u, bj = 0, c;
+        int32_t bo = 0, o, tmp[CHORD_MAX + 1u];
+        if (!pn || n < 2u || micro_active(t))
+            break;
+        for (j = 0; j < n; j++)
+            for (o = -1; o <= 1; o++) {
+                for (i = 0, c = 0; i < n; i++) {
+                    int32_t v = r + (i + j < n ? iv[i + j] : iv[i + j - n] + period) + o * period, d = 1000;
+                    uint32_t q;
+                    for (q = 0; q < pn; q++) {
+                        int32_t e = v - (int32_t)chord_last[k].note[q];
+                        e = e < 0 ? -e : e;
+                        if (e < d) d = e;
+                    }
+                    c += (uint32_t)d + (v < 24 || v > 108 ? 100u : 0u);
+                }
+                if (c < best) { best = c; bj = j; bo = o; }
+            }
+        for (i = 0; i < n; i++)
+            tmp[i] = (i + bj < n ? iv[i + bj] : iv[i + bj - n] + period) + bo * period;
+        for (i = 0; i < n; i++)
+            iv[i] = tmp[i];
+        break;
+    }
     default:
         break;
     }
@@ -193,6 +222,11 @@ static uint32_t chord_build(track_t *t, uint32_t root, uint8_t *out)
         if (chord_last[k].n && (chord_last[k].root % 12u != (uint32_t)clamp(r, 0, 127) % 12u || chord_last[k].mask != mask)) {
             chord_prev[k].root = chord_last[k].root;     /* a new chord: the last one becomes the one before */
             chord_prev[k].mask = chord_last[k].mask;
+        }
+        if (chord_hist[k][CHORD_HIST - 1u] != mask || chord_last[k].root % 12u != (uint32_t)clamp(r, 0, 127) % 12u) {
+            uint32_t h;                                   /* the emotional map: shift in the new chord */
+            for (h = 0; h + 1u < CHORD_HIST; h++) chord_hist[k][h] = chord_hist[k][h + 1u];
+            chord_hist[k][CHORD_HIST - 1u] = mask;
         }
         chord_last[k].root = (uint8_t)clamp(r, 0, 127);
         chord_last[k].mask = mask;

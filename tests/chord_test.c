@@ -591,6 +591,14 @@ static int scale_chord_mode(void)
     key_down(K_C4 + 1u);
     bad += check("  C#4 (outside C major): silent", !ngated(t) && kb_note[K_C4 + 1u] == KB_SILENT);
     key_up(K_C4 + 1u);
+    {   /* nothing played yet: after the tonic (I) comes V: G shines brightest; after G (V): C */
+        memset(chord_last, 0, sizeof chord_last);
+        bad += check("  the suggestion shines: before any chord, G (V after I) bright, E dim",
+                     play_key_led(t, K_C4 + 7u) == KL_ON && play_key_led(t, K_E4) == KL_DIM);
+        key_down(K_C4 + 7u); key_up(K_C4 + 7u);
+        bad += check("  after G: C (I) bright, G dim again", play_key_led(t, K_C4) == KL_ON && play_key_led(t, K_C4 + 7u) == KL_DIM);
+    }
+    key_down(K_D4); key_up(K_D4);                                     /* (last chord Dm: V next, so D stays dim) */
     bad += check("  lights: only the keys in the scale (D4 lit, C#4 dark)",
                  play_key_led(t, K_D4) == KL_DIM && play_key_led(t, K_C4 + 1u) == KL_OFF && play_key_led(t, K_E4) == KL_DIM);
     t->p[P_SCALE] = 2; t->p[P_ROOT] = 9;                              /* A minor: A4 (key 16) the tonic */
@@ -643,6 +651,47 @@ static int scale_chord_mode(void)
     bad += check("  on B: DIM and m7 lit (m7b5), MAJ for SUS (sus2? no: C# out; sus4 E in)",
                  ((chord_scale_avail(t, 71) >> CSEL_DIM) & 1u) && ((chord_scale_avail(t, 71) >> CSEL_M7) & 1u) &&
                  !((chord_scale_avail(t, 71) >> CSEL_MAJ7) & 1u));
+    {   /* SCALE+: the scale's chords, the chord keys free, the keys outside borrowing from the parallel key */
+        t->p[P_CHRD] = CH_BORROW; t->p[P_SCALE] = 1; t->p[P_ROOT] = 0;
+        key_down(K_D4);
+        bad += check("SCALE+: D4 the scale's Dm", gated_is(t, (const uint8_t[]){62, 65, 69, 0}));
+        key_up(K_D4);
+        key_down(K_C4 + 3u);
+        bad += check("  D#4 (outside): Eb major, bIII borrowed", gated_is(t, (const uint8_t[]){63, 67, 70, 0}));
+        key_up(K_C4 + 3u); key_down(K_C4 + 8u);
+        bad += check("  G#4: Ab major (bVI)", gated_is(t, (const uint8_t[]){68, 72, 75, 0}));
+        key_up(K_C4 + 8u); key_down(K_C4 + 10u);
+        bad += check("  A#4: Bb major (bVII)", gated_is(t, (const uint8_t[]){70, 74, 77, 0}));
+        key_up(K_C4 + 10u); key_down(K_C4 + 1u);
+        bad += check("  C#4: Db major (bII, Neapolitan)", gated_is(t, (const uint8_t[]){61, 65, 68, 0}));
+        key_up(K_C4 + 1u); key_down(K_C4 + 6u);
+        bad += check("  F#4: F#dim (passing)", gated_is(t, (const uint8_t[]){66, 69, 72, 0}));
+        key_up(K_C4 + 6u);
+        key_down(K_GS3); key_down(K_C4 + 5u);
+        bad += check("  MIN + F4: F minor, the iv borrowed", gated_is(t, (const uint8_t[]){65, 68, 72, 0}));
+        key_up(K_C4 + 5u); key_up(K_GS3);
+        bad += check("  the keys outside stay dark (C#4), the scale's lit (D4)",
+                     play_key_led(t, K_C4 + 1u) == KL_OFF && (play_key_led(t, K_D4) == KL_DIM || play_key_led(t, K_D4) == KL_ON));
+        t->p[P_SCALE] = 2; t->p[P_ROOT] = 9;                          /* A minor */
+        key_down(K_C4 + 1u);                                          /* C#: C# minor, iii of A major */
+        bad += check("  A minor, C#4: C#m (from A major)", gated_is(t, (const uint8_t[]){61, 64, 68, 0}));
+        key_up(K_C4 + 1u);
+        t->p[P_SCALE] = 1; t->p[P_ROOT] = 0; t->p[P_CHRD] = CH_SCALE;
+    }
+    {   /* VOIC LEAD: each chord the inversion nearest the one before */
+        uint8_t o[CHORD_MAX];
+        memset(chord_last, 0, sizeof chord_last);
+        t->p[P_VOIC] = VC_LEAD;
+        chord_build(t, 60, o);
+        bad += check("VOIC LEAD: the first chord close (C E G)", o[0] == 60 && o[1] == 64 && o[2] == 67);
+        chord_build(t, 65, o);
+        bad += check("  then F: C F A (the nearest inversion), not F A C", o[0] == 60 && o[1] == 65 && o[2] == 69);
+        chord_build(t, 67, o);
+        bad += check("  then G: B D G", o[0] == 59 && o[1] == 62 && o[2] == 67);
+        chord_build(t, 60, o);
+        bad += check("  back to C: C E G (or as near)", o[0] == 60 && o[1] == 64 && o[2] == 67);
+        t->p[P_VOIC] = VC_CLOSE;
+    }
     t->p[P_CHRD] = CH_KEYS;
     key_down(K_AS3);
     bad += check("KEYS keeps any root: MAJ on D = D major", chord_is(62, (const uint8_t[]){62, 66, 69, 0}));
