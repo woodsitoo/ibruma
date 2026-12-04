@@ -27,7 +27,7 @@ static const int8_t CHORD_SHAPE[CH_POW - CH_MAJ + 1][CHORD_MAX] = {
 static uint8_t kb_chord[27][CHORD_MAX], kb_chn[27];   /* the notes key k started (kb_chn 0: none) */
 /* Pending tones are separate from started ownership: early release never emits
  * an unmatched note-off or lets an unplayed tone keep another source alive. */
-typedef struct { uint32_t pos, beat; uint8_t total, rate, vel; } chord_strum_t;
+typedef struct { uint32_t pos, beat; uint8_t total, rate, vel, seed; } chord_strum_t;   /* seed: HUMAN's (in the padding) */
 static chord_strum_t kb_strum[27];
 static uint32_t kb_strum_pending, midi_strum_pending;
 static uint8_t chord_alternate[NTRK];
@@ -311,6 +311,54 @@ static void mchord_forget(uint32_t track)               /* panic: the track's MI
             mchord[i].id = 0;
 }
 
+/* STRUM HUMAN (BRÜMA): the chord played as a hand plays it, never twice the same. Each press draws a seed (one byte,
+ * kept in the strum's padding: no RAM); from it, by hashing, everything else, so nothing more is stored:
+ *   the sweep    most strokes roll the chord over 14..42 ms, one in four is nearly together (4..10 ms); the gaps
+ *                between strings uneven (each 6..12 parts of the sweep), in milliseconds at the tempo (not a note
+ *                value: a hand's speed does not follow the BPM)
+ *   the stroke   STROKE as set, but a DOWN player sometimes (one in eight) strums up; ALT alternates
+ *   the touch    each press its own loudness (-6..+6), each string its own (-8..+8), the first one struck a little
+ *                accent (+4), the top voice (the melody) +5, the inner ones a little softer
+ * rate STRUM_HUMAN (down) / STRUM_HUMAN_UP: the stroke kept for the touch (which string is the top one) */
+#define STRUM_HUMAN 8u
+#define STRUM_HUMAN_UP 9u
+static uint32_t chord_human_state = 0x6A09E667u;
+static uint32_t human_hash(uint32_t seed, uint32_t i)
+{
+    uint32_t x = seed * 0x9E3779B1u + i * 0x85EBCA77u + 0x27D4EB2Fu;
+    x ^= x >> 15; x *= 0x2C1B3C6Du; x ^= x >> 12; x *= 0x297A2D39u; x ^= x >> 15;
+    return x;
+}
+static uint32_t human_units(uint32_t ms)                /* milliseconds -> the sequencer's units at the tempo */
+{
+    return ms * (uint32_t)clamp(song.g[G_BPM], 20, 300) * MIDI_BEAT_UNITS / 60000u;
+}
+/* when string i (0 = the first struck) of a HUMAN strum of n strings starts, in units after the first */
+static uint32_t human_offset(const chord_strum_t *s, uint32_t i)
+{
+    uint32_t h = human_hash(s->seed, 40u), ms = (h & 3u) == 0u ? 4u + (h >> 4) % 7u : 14u + (h >> 4) % 29u;
+    uint32_t k, part = 0, all = 0;
+    for (k = 1; k < s->total; k++) {
+        uint32_t w = 6u + human_hash(s->seed, k) % 7u;
+        all += w;
+        if (k <= i) part += w;
+    }
+    return all ? human_units(ms) * part / all : 0u;
+}
+/* the velocity of string i of strum s (base: the press's), as the hand gives it; not HUMAN: base */
+static uint32_t chord_tone_vel(const chord_strum_t *s, uint32_t i, uint32_t base)
+{
+    int32_t v = (int32_t)base, top;
+    if (s->rate != STRUM_HUMAN && s->rate != STRUM_HUMAN_UP) return base;
+    top = s->rate == STRUM_HUMAN_UP ? 0 : (int32_t)s->total - 1;
+    v += (int32_t)(human_hash(s->seed, 30u) % 13u) - 6;              /* this press */
+    v += (int32_t)(human_hash(s->seed, 16u + i) % 17u) - 8;          /* this string */
+    if (i == 0u) v += 4;                                              /* the attack */
+    if ((int32_t)i == top) v += 5;                                    /* the melody on top */
+    else if (i) v -= 3;                                               /* the inner voices */
+    return (uint32_t)clamp(v, 1, 127);
+}
+
 /* A division describes the complete first-to-last sweep, not each string gap.
  * Freeze its rate and pitch order at the press; tempo may still change. ARP owns
  * timing while enabled, so it receives the complete chord immediately. */
@@ -319,8 +367,15 @@ static uint32_t chord_strum_begin(track_t *t, uint8_t *notes, uint32_t n, chord_
     memset(s, 0, sizeof *s);
     uint32_t rate = (uint32_t)t->p[P_STRUM];
     if (!rate || rate >= NELEM(N_STRUM) || n < 2u || t->p[P_AMODE]) return n;
-    uint32_t up = t->p[P_STROKE] == 1;
+    uint32_t up = t->p[P_STROKE] == 1, seed = 0;
     if (t->p[P_STROKE] == 2) up = chord_alternate[trk_index(t)]++ & 1u;
+    if (rate == STRUM_HUMAN) {                          /* a new hand each press (above) */
+        chord_human_state ^= chord_human_state << 13; chord_human_state ^= chord_human_state >> 17;
+        chord_human_state ^= chord_human_state << 5;
+        seed = chord_human_state >> 24;
+        if (t->p[P_STROKE] == 0 && (human_hash(seed, 50u) & 7u) == 0u) up = 1;   /* now and then an upstroke */
+        if (up) rate = STRUM_HUMAN_UP;
+    }
     if (up) for (uint32_t i = 0; i < n / 2u; i++) {
         uint8_t x = notes[i]; notes[i] = notes[n - 1u - i]; notes[n - 1u - i] = x;
     }
@@ -331,7 +386,7 @@ static uint32_t chord_strum_begin(track_t *t, uint8_t *notes, uint32_t n, chord_
         for (uint32_t i = n - 1u; i; i--) notes[i] = notes[i - 1u];
         notes[0] = melody;
     }
-    s->total = (uint8_t)n; s->rate = (uint8_t)rate; s->vel = (uint8_t)vel;
+    s->total = (uint8_t)n; s->rate = (uint8_t)rate; s->vel = (uint8_t)vel; s->seed = (uint8_t)seed;
     s->beat = seq_beat_samples();
     return 1u;
 }
@@ -346,6 +401,10 @@ static uint32_t chord_strum_due(chord_strum_t *s, uint32_t started, uint32_t ela
         s->beat = beat;
     }
     s->pos += elapsed;
+    if (s->rate == STRUM_HUMAN || s->rate == STRUM_HUMAN_UP) {
+        uint32_t target = human_offset(s, started);
+        return s->pos < target ? target - s->pos : 0u;
+    }
     uint32_t target = (beat / DEN[s->rate]) * started / (s->total - 1u);
     return s->pos < target ? target - s->pos : 0u;
 }

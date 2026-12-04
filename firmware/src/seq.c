@@ -272,8 +272,17 @@ static void song_sound_motion_chase(track_t *t)
     for (uint32_t step = 0; step <= t->seq_idx && step < (uint32_t)t->p[P_SLEN]; step++) motion_step(t, step, &motion);
 }
 
+/* BRÜMA: a track 1..4 with the ARP on sends its arp over MIDI, a note at a time on its channel (as a MIDI Track does,
+ * where trk_note_on sends), not the chord held (the keys send that only with the ARP off: kb_midi_sent) */
+static void arp_midi(track_t *t, uint32_t note, uint32_t vel)
+{
+    uint32_t ch = trk_midi_ch(trk_index(t));
+    if (midi_track_only(t) || !note) return;
+    midi_out_event(vel ? 0x09u | (0x90u | ch) << 8 | note << 16 | vel << 24 : 0x08u | (0x80u | ch) << 8 | note << 16);
+}
 static void arp_off(track_t *t)                  /* the sounding arp note ends (a recorded one too) */
 {
+    arp_midi(t, t->arp_note, 0);
     if (!recording_owns(t, t->arp_note)) trk_note_off(t, t->arp_note);
     if (rec_on(t))
         rec_release(t, t->arp_note);
@@ -371,6 +380,7 @@ static void arp_step(track_t *t, uint32_t n, uint32_t gate_n)
                 t->arp_off = period * (uint32_t)t->p[P_AGATE] / 128u;
                 if (rec_on(t)) rec_note(t, t->arp_note, vel);
                 trk_note_on(t, t->arp_note, vel);
+                arp_midi(t, t->arp_note, vel);
                 chord_auto_observe(t, t->arp_note);
             }
             if (t->arp_note) {
@@ -414,6 +424,7 @@ static void arp_step(track_t *t, uint32_t n, uint32_t gate_n)
             if (rec_on(t))
                 rec_note(t, t->arp_note, 100);           /* recording: what the arp plays */
             trk_note_on(t, t->arp_note, 100);
+            arp_midi(t, t->arp_note, 100);
             chord_auto_observe(t, t->arp_note);
         }
         /* A recovered clock burst may cross several ARP steps. Consume them all
@@ -803,13 +814,17 @@ static void input_off(track_t *t, uint32_t note)
 
 /* Start only this tone's ownership before input_on: note-triggered recording can
  * re-enter seq_advance(0). Shared tones retain the existing single-note policy. */
+static uint32_t kb_midi_sent;                    /* BRÜMA: the keys whose chord went out over MIDI (ARP off) */
 static void key_chord_tone(uint32_t k, track_t *t)
 {
-    uint32_t x = kb_chord[k][kb_chn[k]], held = midi_local_held(t, x);
+    uint32_t x = kb_chord[k][kb_chn[k]], held = midi_local_held(t, x), v = chord_tone_vel(&kb_strum[k], kb_chn[k], 100u);
     kb_chn[k]++;
     if (held) return;
-    input_on(t, x, 100);
-    if (!midi_track_only(t)) midi_out_event(0x09u | (0x90u | trk_midi_ch(trk_index(t))) << 8 | x << 16 | 100u << 24);
+    input_on(t, x, v);
+    if (!midi_track_only(t) && !t->p[P_AMODE]) {      /* (the ARP on: its notes go out instead, arp_midi) */
+        midi_out_event(0x09u | (0x90u | trk_midi_ch(trk_index(t))) << 8 | x << 16 | v << 24);
+        kb_midi_sent |= 1u << k;
+    }
 }
 
 static void key_on(uint32_t k, track_t *t)
@@ -827,7 +842,8 @@ static void key_on(uint32_t k, track_t *t)
 /* A release cancels unplayed strings and releases exactly the started tones. */
 static void key_off(uint32_t k, track_t *t)
 {
-    uint32_t n = kb_chn[k], i, mc = trk_midi_ch(trk_index(t));
+    uint32_t n = kb_chn[k], i, mc = trk_midi_ch(trk_index(t)), sent = (kb_midi_sent >> k) & 1u;
+    kb_midi_sent &= ~(1u << k);
     kb_strum_pending &= ~(1u << k);
     kb_strum[k].total = 0;
     kb_chn[k] = 0;
@@ -835,7 +851,7 @@ static void key_off(uint32_t k, track_t *t)
         uint32_t x = kb_chord[k][i];
         if (midi_local_held(t, x)) continue;
         input_off(t, x);
-        if (!midi_track_only(t)) midi_out_event(0x08u | (0x80u | mc) << 8 | x << 16);
+        if (sent) midi_out_event(0x08u | (0x80u | mc) << 8 | x << 16);
     }
 }
 
@@ -855,7 +871,7 @@ static void key_revoice(uint32_t k, track_t *t)
         for (j = 0; j < n && nw[j] != old[i]; j++);
         if (j < n || midi_local_held(t, old[i])) continue;
         input_off(t, old[i]);
-        if (!midi_track_only(t)) midi_out_event(0x08u | (0x80u | mc) << 8 | (uint32_t)old[i] << 16);
+        if ((kb_midi_sent >> k) & 1u) midi_out_event(0x08u | (0x80u | mc) << 8 | (uint32_t)old[i] << 16);
     }
     for (i = 0; i < n; i++) {                           /* new tones: on (those held elsewhere already sound) */
         uint32_t x = nw[i], held;
@@ -864,7 +880,7 @@ static void key_revoice(uint32_t k, track_t *t)
         kb_chn[k] = (uint8_t)(i + 1u);
         if (held) continue;
         input_on(t, x, 100);
-        if (!midi_track_only(t)) midi_out_event(0x09u | (0x90u | mc) << 8 | x << 16 | 100u << 24);
+        if ((kb_midi_sent >> k) & 1u) midi_out_event(0x09u | (0x90u | mc) << 8 | x << 16 | 100u << 24);
     }
     kb_chn[k] = (uint8_t)n;
 }
@@ -881,10 +897,10 @@ static void midi_chord_tone(mchord_t *m)
 {
     track_t *t = &trk[m->id - 1u];
     uint32_t note = m->note[m->n];
-    uint32_t held = midi_note_held(t, note) || midi_local_held(t, note);
+    uint32_t held = midi_note_held(t, note) || midi_local_held(t, note), v = chord_tone_vel(&m->strum, m->n, m->strum.vel);
     m->n++;
     /* MPC's duplicate drum pads are separate strikes, even while another pad holds that sound. */
-    if (!held || (t->p[P_QUANT] == Q_MPC && drum_track(t))) input_on(t, note, m->strum.vel);
+    if (!held || (t->p[P_QUANT] == Q_MPC && drum_track(t))) input_on(t, note, v);
 }
 
 /* Return the next string boundary, bounded by this clock advance. Splitting the
@@ -1566,6 +1582,7 @@ static void events_block(uint32_t n)
             trk_all_off(t);
             t->nheld = 0;
             t->arp_phys = 0;
+            arp_midi(t, t->arp_note, 0);
             t->arp_note = 0;
         }
         engine_block(t);                              /* engine switch: fade, then switch (voice.c) */
@@ -1575,6 +1592,7 @@ static void events_block(uint32_t n)
             if (!t->p[P_AMODE])
                 t->arp_phys = 0;
             if (t->arp_note) {
+                arp_midi(t, t->arp_note, 0);
                 trk_note_off(t, t->arp_note);
                 t->arp_note = 0;
             }

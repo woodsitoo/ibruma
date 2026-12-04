@@ -109,6 +109,40 @@ int main(int argc, char **argv)
     key_up(7);
     run(FS / 2u);
     bad += check("  let go: the arp stops, no note left on", !held_after() && !t->arp_note);
+    /* track 1 (a sound of its own) with the ARP: its arp goes out over MIDI too, not the chord held */
+    song.sel = 0; t = &trk[0];
+    t->p[P_CHRD] = CH_SCALE; t->p[P_SCALE] = 1; t->p[P_ROOT] = 0;
+    t->p[P_AMODE] = 1; t->p[P_ARATE] = 2; t->p[P_AOCT] = 1;
+    from = nev;
+    key_down(7);
+    run(FS);
+    n = ons(from, nt, vl, 256);
+    bad += check("track 1 + ARP: MIDI out plays the arp, C E G C .. (not the chord at once)", n >= 6u &&
+                 nt[0] == 60 && nt[1] == 64 && nt[2] == 67 && nt[3] == 60);
+    {
+        uint32_t most = 0, on = 0;                    /* never more than one note on at a time */
+        for (i = from; i < nev; i++) {
+            uint32_t st = (ev[i].pkt >> 8) & 0xF0u;
+            if (st == 0x90u && (ev[i].pkt >> 24)) on++; else if (st == 0x80u && on) on--;
+            if (on > most) most = on;
+        }
+        bad += check("  one note at a time", most == 1u);
+    }
+    key_up(7);
+    run(FS / 4u);
+    bad += check("  let go: nothing left on", !held_after());
+    t->p[P_AMODE] = 0;
+    from = nev;
+    key_down(7);
+    run(CTL * 4u);
+    n = ons(from, nt, vl, 256);
+    bad += check("track 1, ARP off: the chord goes out whole (C E G)", n == 3u && nt[0] == 60 && nt[1] == 64 && nt[2] == 67);
+    t->p[P_AMODE] = 1;                                /* the ARP turned on while the chord is held .. */
+    run(FS / 2u);
+    key_up(7);
+    t->p[P_AMODE] = 0;
+    run(FS / 4u);
+    bad += check("  ARP switched on while held, then let go: every note ended", !held_after());
     printf("%s\n", bad ? "BRUMA ARP TEST FAILED" : "bruma arp test passed");
     return bad != 0;
 }

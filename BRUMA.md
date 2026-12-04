@@ -25,6 +25,14 @@ What BRÜMA adds (SCL > CHORD, CHRD):
   LADDR, DRIVE, SYNC (syncopated), BALLD (ballad) over the held chord, with accents; HARP runs three octaves. The
   chord view shows the sounding arp note as a spark on the creature's rim. On a MIDI Track (5..8) the arp goes out
   over USB MIDI, to play an instrument on a computer (`tests/bruma_arp_test.c`).
+- **STRUM HUMAN** (SCL > CHORD, STRUM's last value): the chord rolled as a hand plays it, never twice the same:
+  most strokes over 14..42 ms, one in four nearly together; uneven gaps; DOWN now and then an upstroke; each press
+  its own loudness, each string its own, the first struck and the top voice a little louder. No RAM: a one-byte seed
+  per press in the strum's padding, the rest hashed from it (`chord.c`). Velocities go out over MIDI too.
+- **MIDI out with the ARP on tracks 1..4**: the arp's notes, one at a time on the track's channel (as MIDI Tracks
+  5..8 always did), no longer the chord held; with the ARP off the chord goes out whole.
+- **LIST follows what you play**: the chord sounding is filled in its colour wherever it is (Acordes and Iconos jump
+  to it; a progression's chord and its chip light).
 - **SCL > LIST** (SCL pressed until LIST; `ui_guide.c`): a pocket guide in four tabs (KNOB 1; KNOB 2 or PRESETS
   the row). *Iconos*: what each emotion icon means. *Acordes*: the chords of the track's scale and key, per degree
   the triad, seventh and ninth with the chord keys to hold drawn small (F3..B3, the ones to hold lit). *Jazz* and

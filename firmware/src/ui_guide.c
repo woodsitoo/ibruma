@@ -11,13 +11,15 @@
  * key (on the relative major in a minor one), a minor one on the tonic of a minor key (the relative minor in a major
  * one). A chord with a note outside the scale is marked + (CHRD SCALE+ or KEYS plays it). KNOB 2 / PRESETS the row:
  * the one picked a card, two rows before it and two after, fading (as SCALES). Names follow SCL > NOTES (sharps or
- * flats). Included by ui_draw.c, after ui_graph.c (bruma_view.c: the icons, colours, numerals) */
+ * flats). The chord sounding on the track (chord_last, while a key, the arp or MIDI holds it) is lit wherever it is in
+ * the guide: Acordes and Iconos jump to its row when a new one is played (the knob still scrolls), its cell is
+ * filled in its colour; in a progression its chord too, and its chip in the rows. Included by ui_draw.c, after ui_graph.c (bruma_view.c: the icons, colours, numerals) */
 #define GD_BODY_Y 32
 #define GD_ROW 28
 #define GD_CARD 92
 enum { GT_ICONS, GT_CHORDS, GT_JAZZ, GT_RNB, GT_N };
 static const char *const GT_NAME[GT_N] = {"Iconos", "Acordes", "Jazz", "R&B"};
-static struct { uint8_t tab, row[GT_N]; uint32_t top, list; } gd;
+static struct { uint8_t tab, row[GT_N], gen; uint32_t top, list; } gd;
 
 /* chord shapes: bit i = i semitones above the root (a 9 as bit 2; with four notes at most the fifth goes first) */
 #define GM_MAJ 0x091u
@@ -171,6 +173,25 @@ static int32_t gd_degree(const track_t *t, uint32_t d, uint32_t *m3, uint32_t *m
     return root;
 }
 
+/* the chord sounding on the track: 1 and its root (MIDI) and shape, 0 when nothing sounds (as the chord view) */
+static int gd_now(const track_t *t, int32_t *root, uint32_t *m)
+{
+    uint32_t k = trk_index(t), i, on = 0;
+    for (i = 0; i < NVOICE; i++) on |= t->v[i].active && t->v[i].gate;
+    for (i = 0; i < 4u; i++) on |= live_held[k][i] != 0u;
+    on |= t->nheld != 0u || t->arp_note != 0u;
+    if (!on || !chord_last[k].n) return 0;
+    *root = chord_last[k].root;
+    *m = chord_last[k].mask;
+    return 1;
+}
+static int gd_is_now(const track_t *t, int32_t root, uint32_t m)   /* that chord is the one sounding */
+{
+    int32_t r;
+    uint32_t mm;
+    return gd_now(t, &r, &mm) && (r - root + 1200) % 12 == 0 && mm == m;
+}
+
 /* a chord cell: its name in its emotion's colour, its numeral, the keys to hold (x the cell's left, w its width) */
 static void gd_cell(const track_t *t, int32_t x, int32_t y, int32_t w, int32_t root, uint32_t m, uint16_t bg, int marks)
 {
@@ -179,6 +200,11 @@ static void gd_cell(const track_t *t, int32_t x, int32_t y, int32_t w, int32_t r
     int32_t d = bv_degree(t, (uint32_t)root, &count), out = !gd_in_scale(t, (uint32_t)root % 12u, m);
     uint16_t c = bv_emotion(m);
     const aafont_t *lf = TY_LB;
+    if (gd_is_now(t, root, m)) {                        /* sounding now: the cell filled in its colour */
+        uint16_t fill = ux_mix(bg, c, 26);
+        cv_rrect(x - 5, y - 12, w - 1, marks ? 52 : 34, 6, fill, bg);
+        bg = fill;
+    }
     chord_name(nm, (uint32_t)root, m);
     if (out && marks) str_cpy(nm + str_len(nm), "+", 2);
     cv_free_text(x, ty_y(y, lf), lf, nm, c, bg, w);
@@ -218,6 +244,11 @@ static void gd_row(const track_t *t, uint32_t tab, uint32_t i, int32_t y, int32_
         bv_roman(rn, d, m7 ? m7 : m3, (uint32_t)(root + 1200 - t->p[P_ROOT]) % 12u);
         if (!card) {
             uint16_t c = ux_mix(T_BG, bv_emotion(show), fade);
+            {
+                int32_t r;
+                uint32_t mm;
+                if (gd_now(t, &r, &mm) && (r - root + 1200) % 12 == 0) cv_disc(6, cy, 6, bv_emotion(mm), 0);
+            }
             cv_free_text(12, ty_y(cy, lf), lf, rn, ux_mix(T_BG, T_TEXT, fade * 2 / 3), T_BG, 44);
             bv_icon(bv_kind(m7 ? m7 : m3), 66, cy, c, T_BG);
             chord_name(b, (uint32_t)root, m3);
@@ -241,7 +272,9 @@ static void gd_row(const track_t *t, uint32_t tab, uint32_t i, int32_t y, int32_
             int32_t at = 12;
             cv_free_text(12, ty_y(cy, tf), tf, p->name, ink, T_BG, 126);
             for (k = 0, at = 146; k < p->n && at < 226; k++) {          /* the chords' colours: the arc, in short */
-                cv_rrect(at, cy - 4, 14, 8, 3, ux_mix(T_BG, bv_emotion(p->c[k].m), fade), T_BG);
+                int32_t rt = 60 + (int32_t)((tonic + (uint32_t)p->c[k].off) % 12u), now = gd_is_now(t, rt, p->c[k].m);
+                cv_rrect(at, cy - (now ? 6 : 4), 14, now ? 12 : 8, 3, now ? bv_emotion(p->c[k].m) :
+                         ux_mix(T_BG, bv_emotion(p->c[k].m), fade), T_BG);
                 at += 18;
             }
             return;
@@ -289,6 +322,17 @@ static void guide_draw(void)
     int message = ui.msg_t && !head_toast(BPM_X + BPM_W + 6);
     const aafont_t *tf = TY_TX, *lf = TY_LB;
     char b[32];
+    {   /* a new chord played: Acordes to its degree, Iconos to its kind */
+        int32_t r;
+        uint32_t mm, cnt;
+        if (gd_now(t, &r, &mm) && chord_last[trk_index(t)].gen != gd.gen) {
+            int32_t d = bv_degree(t, (uint32_t)r, &cnt);
+            gd.gen = chord_last[trk_index(t)].gen;
+            if (tab == GT_CHORDS && d >= 0 && gd_mask(t) == scale_mask(t)) gd.row[tab] = (uint8_t)d;
+            if (tab == GT_ICONS) gd.row[tab] = (uint8_t)bv_kind(mm);
+            row = gd.row[tab];
+        }
+    }
     if (row >= n) row = gd.row[tab] = (uint8_t)(n ? n - 1u : 0u);
     if (ui.force) {
         lcd_fill(0, 0, 240, 240, T_BG);
@@ -319,6 +363,11 @@ static void guide_draw(void)
     }
     sig = tab * 7u + row * 3001u + n * 40503u + (uint32_t)t->p[P_ROOT] * 31u + (uint32_t)t->p[P_SCALE] * 1031u +
           ux.gen * 977u + ux.pal * 31u + (uint32_t)note_flats() * 7919u + ty_pixel() * 13u;
+    {
+        int32_t r;
+        uint32_t mm;
+        if (gd_now(t, &r, &mm)) sig += (uint32_t)r * 2654435761u + mm * 40503u + 7u;   /* (what sounds) */
+    }
     if (sig != gd.list) {                               /* two rows, the card, two rows */
         int32_t top, h = 240 - GD_BODY_Y - 2;
         gd.list = sig;

@@ -43,7 +43,7 @@ static void examples(void)
     t->p[P_SCALE]=3;t->p[P_ROOT]=2;expect(t,62,(uint8_t[]){53,57,62},3,"Dm");
     t->p[P_ROOT]=0;t->p[P_SCALE]=5;expect(t,62,(uint8_t[]){55,60,62},3,"Csus2");
     t->p[P_SCALE]=13;expect(t,60,(uint8_t[]){52,56,60},3,"Caug");
-    t->p[P_SCALE]=12;expect(t,66,(uint8_t[]){58,63,66},3,"D#m");
+    t->p[P_SCALE]=12;expect(t,66,(uint8_t[]){58,63,66},3,"Ebm");   /* (C blues: flats, NOTES AUTO) */
     t->p[P_SCALE]=1;t->p[P_TRANS]=1;t->p[P_QUANT]=Q_ALL;
     expect(t,kb_map(t,7),(uint8_t[]){53,56,61},3,"C#");
     puts("AUTO2: melody-top examples, G minor, voicings, modes, pentatonic, whole tone, blues and transpose passed");

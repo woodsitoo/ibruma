@@ -309,7 +309,7 @@ async function editorMock() {
     }
     const strum = E.parse[E.CMD.DESC](await rq(E.req.desc(0, 114)));
     const stroke = E.parse[E.CMD.DESC](await rq(E.req.desc(0, 115)));
-    ok(strum.label === "STRUM" && strum.names.join() === "OFF,1/8,1/16,1/32,1/64,1/128,16T,32T" &&
+    ok(strum.label === "STRUM" && strum.names.join() === "OFF,1/8,1/16,1/32,1/64,1/128,16T,32T,HUMAN" &&
        stroke.label === "STROKE" && stroke.names.join() === "DOWN,UP,ALT" && !strum.def && !stroke.def,
        "editor: strum divisions and directions over DESC");
     await rq(E.req.set(0, 114, 4));
