@@ -606,51 +606,69 @@ static int scale_chord_mode(void)
     bad += check("  A minor: A4 plays Am (A C E)", gated_is(t, (const uint8_t[]){69, 72, 76, 0}));
     key_up(16u);
     t->p[P_SCALE] = 1; t->p[P_ROOT] = 0;                              /* back to C major */
-    key_down(K_G3); key_down(K_C4 + 7u);                              /* m7 + G4: G7 (the scale's F) */
-    bad += check("  m7 on G: G7 (G B D F)", gated_is(t, (const uint8_t[]){67, 71, 74, 77, 0}));
-    key_up(K_C4 + 7u); key_up(K_G3);
-    key_down(K_AS3);                                                  /* MAJ on D: not in C major */
-    key_down(K_D4);
-    bad += check("  MAJ on D (F# outside the scale): still Dm", gated_is(t, (const uint8_t[]){62, 65, 69, 0}));
-    key_up(K_D4); key_up(K_AS3);
-    key_down(K_G3);                                                   /* m7 on D: C is in the scale */
-    bad += check("  m7 on D: Dm7", chord_is(62, (const uint8_t[]){62, 65, 69, 72}) && name_is(62, "Dm7"));
-    key_up(K_G3); key_down(K_A3);                                     /* M7 on D: C# is not */
-    bad += check("  M7 on D (C# outside): Dm, no 7th", chord_is(62, (const uint8_t[]){62, 65, 69, 0}));
-    key_up(K_A3); key_down(K_A3);
-    bad += check("  M7 on F: Fmaj7", chord_is(65, (const uint8_t[]){65, 69, 72, 76}) && name_is(65, "Fmaj7"));
-    key_up(K_A3);
-    key_down(K_GS3); key_down(K_AS3);                                 /* SUS on F: Bb outside, sus2 (G) */
-    bad += check("  SUS on F (no perfect 4th in the scale): Fsus2", chord_is(65, (const uint8_t[]){65, 67, 72, 0}) &&
-                 name_is(65, "Fsus2"));
-    bad += check("  SUS on D: Dsus4", chord_is(62, (const uint8_t[]){62, 67, 69, 0}) && name_is(62, "Dsus4"));
-    key_up(K_GS3); key_up(K_AS3);
-    key_down(K_FS3);
-    bad += check("  DIM on B: Bdim; DIM on C (Eb, Gb outside): C", name_is(71, "Bdim") && name_is(60, "C"));
-    key_up(K_FS3);
+    /* BRÜMA 2: SCALE's own chord keys: F3 7, F#3 SUS2, G3 9, G#3 SUS4, A3 11, A#3 4THS, B3 13 */
+    key_down(K_F3); key_down(K_C4 + 7u);                              /* 7 + G4: G7 (the scale's F) */
+    bad += check("  7 on G: G7 (G B D F)", gated_is(t, (const uint8_t[]){67, 71, 74, 77, 0}));
+    key_up(K_C4 + 7u);
+    bad += check("  7 on C: Cmaj7, on D: Dm7 (the scale's own seventh)", name_is(60, "Cmaj7") && name_is(62, "Dm7") &&
+                 name_is(71, "Bm7b5"));
+    key_down(K_G3);
+    bad += check("  7 + 9: Dm9 (D F C E), G9, Cmaj9", chord_is(62, (const uint8_t[]){62, 65, 72, 76}) &&
+                 name_is(62, "Dm9") && name_is(67, "G9") && name_is(60, "Cmaj9"));
+    key_down(K_A3);
+    bad += check("  7 + 9 + 11: Dm11, G11 (G F A C: no third under the 11)", name_is(62, "Dm11") && name_is(67, "G11") &&
+                 chord_is(67, (const uint8_t[]){67, 77, 81, 84}));
+    bad += check("  ..on F: FM7#11 (the Lydian B)", name_is(65, "FM7#11"));
+    key_up(K_A3); key_up(K_G3);
     key_down(K_B3);
-    bad += check("  9 on C: Cadd9; on E (F# outside): Em", name_is(60, "Cadd9") && name_is(64, "Em"));
-    key_up(K_B3);
+    bad += check("  7 + 13: G13 (G B F E), Dm13, Cmaj13", chord_is(67, (const uint8_t[]){67, 71, 77, 88}) &&
+                 name_is(67, "G13") && name_is(62, "Dm13") && name_is(60, "Cmaj13"));
+    bad += check("  ..on E (the 13 a b13): Em7", name_is(64, "Em7"));
+    key_up(K_B3); key_up(K_F3);
+    key_down(K_B3);
+    bad += check("  13 alone: the 6 (C6, F6)", name_is(60, "C6") && name_is(65, "F6"));
+    key_down(K_G3);
+    bad += check("  13 + 9: C6/9", name_is(60, "C6/9"));
+    key_up(K_G3); key_up(K_B3);
+    key_down(K_G3);
+    bad += check("  9 alone: Cadd9; on E (F, a b9): Em", name_is(60, "Cadd9") && name_is(64, "Em"));
+    key_up(K_G3); key_down(K_A3);
+    bad += check("  11 alone: Cadd11, Dm(11)", name_is(60, "Cadd11") && name_is(62, "Dm(11)"));
+    key_up(K_A3);
+    key_down(K_FS3);
+    bad += check("  SUS2: Dsus2 (D E A); on E (F a b2): Em", chord_is(62, (const uint8_t[]){62, 64, 69, 0}) &&
+                 name_is(62, "Dsus2") && name_is(64, "Em"));
+    key_down(K_GS3);
+    bad += check("  SUS2 + SUS4: Csus24", name_is(60, "Csus24"));
+    key_up(K_FS3);
+    bad += check("  SUS4: Gsus4; on F (B: no perfect 4th): F", name_is(67, "Gsus4") && name_is(65, "F"));
+    key_down(K_F3);
+    bad += check("  SUS4 + 7: G7sus4", name_is(67, "G7sus4"));
+    key_up(K_F3); key_up(K_GS3);
+    key_down(K_AS3);
+    bad += check("  4THS: D G C F (Dm11, the So What chord)", chord_is(62, (const uint8_t[]){62, 67, 72, 77}) &&
+                 name_is(62, "Dm11"));
+    key_down(K_G3);
+    bad += check("  ..4THS takes the chord alone (the 9 adds nothing)", chord_is(62, (const uint8_t[]){62, 67, 72, 77}));
+    key_up(K_G3); key_up(K_AS3);
     {   /* every root, every chord-key combination: all notes in C major */
-        uint32_t sel, root, i, ok = 1;
+        uint32_t sel, root, i, ok = 1, most = 0;
         uint8_t out[CHORD_MAX];
         for (sel = 0; sel < 128u; sel++)
             for (root = 36; root < 96u; root++) {
                 uint32_t n;
                 chord_sel = (uint8_t)sel;
-                for (chord_sev = 0; chord_sev < 2u; chord_sev++) {
-                    n = chord_build(t, root, out);
-                    for (i = 0; i < n; i++) ok &= (SCALE_MASK[1] >> (out[i] % 12u)) & 1u;
-                }
+                n = chord_build(t, root, out);
+                if (n > most) most = n;
+                for (i = 0; i < n; i++) ok &= (SCALE_MASK[1] >> (out[i] % 12u)) & 1u;
             }
-        chord_sel = 0; chord_sev = 0;
-        bad += check("  every chord-key combination on every root: no note outside the scale", ok);
+        chord_sel = 0;
+        bad += check("  every chord-key combination on every root: no note outside the scale, 4 at most", ok && most <= 4u);
     }
-    bad += check("  lights: on D, MIN m7 9 6 SUS lit; MAJ DIM M7 dark",
-                 chord_scale_avail(t, 62) == (1u << CSEL_MIN | 1u << CSEL_M7 | 1u << CSEL_9 | 1u << CSEL_6 | 1u << CSEL_MAJ));
-    bad += check("  on B: DIM and m7 lit (m7b5), MAJ for SUS (sus2? no: C# out; sus4 E in)",
-                 ((chord_scale_avail(t, 71) >> CSEL_DIM) & 1u) && ((chord_scale_avail(t, 71) >> CSEL_M7) & 1u) &&
-                 !((chord_scale_avail(t, 71) >> CSEL_MAJ7) & 1u));
+    bad += check("  lights: on E, 9 (b9) and 13 (b13) dark, SUS2 (F) dark",
+                 chord_scale2_avail(t, 64) == (1u << CSS_7 | 1u << CSS_SUS4 | 1u << CSS_11 | 1u << CSS_4THS));
+    bad += check("  on D everything lit", chord_scale2_avail(t, 62) == 0x7Fu);
+    bad += check("  on F: SUS4 dark (B is a #4)", !((chord_scale2_avail(t, 65) >> CSS_SUS4) & 1u));
     {   /* SCALE+: the scale's chords, the chord keys free, the keys outside borrowing from the parallel key */
         t->p[P_CHRD] = CH_BORROW; t->p[P_SCALE] = 1; t->p[P_ROOT] = 0;
         key_down(K_D4);
@@ -715,9 +733,11 @@ static int scale_chord_mode(void)
     bad += check("  all let go: silent", !ngated(t));
     t->p[P_CHRD] = CH_SCALE;
     key_down(K_C4);
-    key_down(K_A3);                                                   /* M7 on C: in the scale */
-    bad += check("SCALE live: C held, M7 pressed: B joins (Cmaj7)", gated_is(t, (const uint8_t[]){60, 64, 67, 71, 0}));
-    key_up(K_A3); key_up(K_C4);
+    key_down(K_F3);                                                   /* 7 on C: the scale's B */
+    bad += check("SCALE live: C held, 7 pressed: B joins (Cmaj7)", gated_is(t, (const uint8_t[]){60, 64, 67, 71, 0}));
+    key_down(K_B3);                                                   /* then 13: A joins, G (the fifth) goes */
+    bad += check("  then 13: Cmaj13 (C E B A), the fifth gone", gated_is(t, (const uint8_t[]){60, 64, 71, 81, 0}));
+    key_up(K_B3); key_up(K_F3); key_up(K_C4);
     bad += check("  let go: silent", !ngated(t));
     t->p[P_CHRD] = CH_OFF;
     return bad;

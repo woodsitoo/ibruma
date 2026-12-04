@@ -56,8 +56,8 @@ int main(int argc, char **argv)
     root = gd_degree(t, 1, &m3, &m7, &m9);
     name_of(b, (uint32_t)root, m9);
     bad += check("  ii in C: D, Dm7, Dm9", root % 12 == 2 && m7 == GM_M7 && str_eq(b, "Dm9"));
-    bad += check("  ..its keys: m7 + 9, no type key (the scale's own triad)",
-                 gd_keys(t, root, m9) == (1u << CSEL_M7 | 1u << CSEL_9));
+    bad += check("  ..its keys in SCALE: 7 + 9 (the scale gives the minor third)",
+                 gd_keys(t, root, m9) == (1u << CSS_7 | 1u << CSS_9));
     root = gd_degree(t, 2, &m3, &m7, &m9);
     bad += check("  iii: Em7, no 9 (F is a b9)", m7 == GM_M7 && !m9);
     root = gd_degree(t, 6, &m3, &m7, &m9);
@@ -65,10 +65,14 @@ int main(int argc, char **argv)
     bad += check("  vii: Bm7b5", str_eq(b, "Bm7b5"));
     root = gd_degree(t, 0, &m3, &m7, &m9);
     name_of(b, (uint32_t)root, m9);
-    bad += check("  I: Cmaj9, keys M7 + 9", str_eq(b, "Cmaj9") && gd_keys(t, root, m9) == (1u << CSEL_MAJ7 | 1u << CSEL_9));
-    bad += check("  E7 in C needs MAJ (not the scale's Em)", (gd_keys(t, 64, GM_DOM7) >> CSEL_MAJ) & 1u);
+    bad += check("  I: Cmaj9, keys 7 + 9", str_eq(b, "Cmaj9") && gd_keys(t, root, m9) == (1u << CSS_7 | 1u << CSS_9));
+    bad += check("  G11 (7 9 11), Csus2, D7sus4, C6/9: their SCALE keys",
+                 gd_keys(t, 67, 0x425u) == (1u << CSS_7 | 1u << CSS_9 | 1u << CSS_11) &&
+                 gd_keys(t, 60, 0x085u) == 1u << CSS_SUS2 && gd_keys(t, 62, 0x4A1u) == (1u << CSS_7 | 1u << CSS_SUS4) &&
+                 gd_keys(t, 60, 0x215u) == (1u << CSS_9 | 1u << CSS_13));
+    bad += check("  E7 in C (outside: SCALE+ / KEYS) shows MAJ + m7", gd_keys(t, 64, GM_DOM7) == (1u << CSEL_MAJ | 1u << CSEL_M7));
     events_block(CTL);
-    key_down(2); key_down(6); key_down(9);           /* m7 + 9 held, D4: Dm9 sounds */
+    key_down(0); key_down(2); key_down(9);           /* SCALE's 7 + 9 held, D4: Dm9 sounds */
     for (i = 0; i < 6u; i++) { events_block(CTL); frame(); }
     gd_dump("3b_acordes_tocando_Dm9");
     bad += check("  playing Dm9: Acordes jumps to ii, its Dm9 cell lit", gd.row[GT_CHORDS] == 1u && gd_is_now(t, 62, GM_M9));
@@ -77,7 +81,7 @@ int main(int argc, char **argv)
     turn(EN_K1, 1); frames_n(2);
     gd_dump("4_jazz_tocando_Dm9");
     bad += check("  Jazz: the ii-V-I's Dm9 is the one sounding", gd_is_now(t, 62 + 12, GM_M9));
-    key_up(9); key_up(6); key_up(2);
+    key_up(9); key_up(2); key_up(0);
     for (i = 0; i < 40u; i++) { events_block(CTL); frame(); }
     bad += check("  let go: nothing lit", !gd_is_now(t, 62, GM_M9));
     turn(EN_K1, -1); frames_n(1);

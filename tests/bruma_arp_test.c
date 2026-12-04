@@ -78,7 +78,7 @@ int main(int argc, char **argv)
                      b > a && (b - a) + CTL >= FS / 8u && (b - a) <= FS / 8u + CTL);
     }
     from = nev;
-    key_down(6);                                      /* the 9 added while held: D joins */
+    key_down(2);                                      /* SCALE's 9 (G3) added while held: D joins */
     run(FS * 2u);
     n = ons(from, nt, vl, 256);
     {
@@ -86,7 +86,7 @@ int main(int argc, char **argv)
         for (i = 0; i < n; i++) d |= nt[i] == 74;
         bad += check("  the 9 pressed while held: D (74) joins the arp", d);
     }
-    key_up(6);
+    key_up(2);
     from = nev;
     t->p[P_AMODE] = 7;                                /* ALBERTI: low high mid high */
     run(FS);

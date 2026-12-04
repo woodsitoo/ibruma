@@ -4,7 +4,8 @@
  *   Iconos   what each emotion icon of the chord view means (bruma_view.c bv_icon), in its colour
  *   Acordes  the chords of the track's scale and key (ROOT, SCALE): per degree its numeral, the triad, the seventh
  *            and the ninth where the scale has them, each with the chord keys to hold (the seven keys F3..B3 drawn
- *            small, those to hold lit: in CHRD SCALE the root key alone plays the triad)
+ *            small, those to hold lit: in CHRD SCALE the root key alone plays the triad, and the keys are SCALE's
+ *            own, 7 SUS2 9 SUS4 11 4THS 13; a chord outside the scale shows the KEYS / SCALE+ ones)
  *   Jazz     progressions (ii-V-I, turnarounds, backdoor, tritone substitution, minor ii-V-i, ..)
  *   R&B      neo-soul, slow jam, royal road, gospel, minor groove ..
  * The progressions are written once, by degree, and spelt in the track's key: a major one on the tonic of a major
@@ -104,8 +105,28 @@ static int gd_in_scale(const track_t *t, uint32_t root, uint32_t m)
 }
 /* the chord keys (bit: CSEL_*, chord_keys.c) that play shape m on root (a MIDI note) in CHRD SCALE: the type keys
  * only where the scale's own triad there is another (or root is outside it), then the extensions */
+/* CHRD SCALE's keys for shape m (chord_keys.c BRÜMA 2: 7 SUS2 9 SUS4 11 4THS 13; the scale gives the third) */
+static uint32_t gd_keys_scale(uint32_t m)
+{
+    uint32_t k = 0, has3 = (m >> 3 | m >> 4) & 1u, sev = (m >> 10 | m >> 11) & 1u;
+    if (sev) k |= 1u << CSS_7;
+    if ((m >> 9) & 1u && !((m >> 6) & 1u && (m >> 3) & 1u)) k |= 1u << CSS_13;
+    if (has3) {
+        if ((m >> 2) & 1u) k |= 1u << CSS_9;
+        if ((m >> 5) & 1u || ((m >> 6) & 1u && (m >> 7) & 1u)) k |= 1u << CSS_11;
+    } else if ((m >> 5) & 1u && sev && (m >> 2) & 1u) {
+        k |= 1u << CSS_9 | 1u << CSS_11;                 /* (G11: 7 9 11, no third) */
+    } else {
+        if ((m >> 5) & 1u) k |= 1u << CSS_SUS4;
+        if ((m >> 2) & 1u) k |= 1u << CSS_SUS2;
+    }
+    return k;
+}
 static uint32_t gd_keys(const track_t *t, int32_t root, uint32_t m)
 {
+    if (t->p[P_CHRD] == CH_SCALE && (root < 0 || gd_in_scale(t, (uint32_t)root % 12u, m)))
+        return gd_keys_scale(m);                         /* (outside the scale: SCALE+ / KEYS, below) */
+    {
     uint32_t k = 0, type, has3 = (m >> 3) & 1u, has4 = (m >> 4) & 1u, b5 = (m >> 6) & 1u, s5 = (m >> 8) & 1u;
     uint32_t mf = m & 0x1C0u, dm = 0, n, i;
     int32_t q = root, iv[CHORD_MAX + 1u];
@@ -127,6 +148,7 @@ static uint32_t gd_keys(const track_t *t, int32_t root, uint32_t m)
     if ((m >> 2) & 1u) k |= 1u << CSEL_9;
     if ((m >> 9) & 1u) k |= 1u << CSEL_6;               /* (dim7: DIM + 6) */
     return k;
+    }
 }
 /* the seven chord keys F3..B3 drawn small at (x, y) (28 x 14), the keys in k lit in colour c */
 static int32_t gd_minikeys(int32_t x, int32_t y, uint32_t k, uint16_t c, uint16_t bg)

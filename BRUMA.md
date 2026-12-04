@@ -25,6 +25,13 @@ What BRÜMA adds (SCL > CHORD, CHRD):
   LADDR, DRIVE, SYNC (syncopated), BALLD (ballad) over the held chord, with accents; HARP runs three octaves. The
   chord view shows the sounding arp note as a spark on the creature's rim. On a MIDI Track (5..8) the arp goes out
   over USB MIDI, to play an instrument on a computer (`tests/bruma_arp_test.c`).
+- **SCALE's own chord keys** (BRÜMA 2): in CHRD SCALE the scale already makes each chord major or minor, so the
+  seven keys F3..B3 colour it instead, every tone from the scale: **F3 7, F#3 SUS2, G3 9, G#3 SUS4, A3 11, A#3 4THS,
+  B3 13**. White keys stack thirds left to right (7 + 9 a ninth chord, 7 + 9 + 11 an eleventh, 7 + 13 a
+  thirteenth; alone: add9, add11, the 6); black keys reshape (sus2, sus4, both; 4THS the stacked-fourths voicing).
+  A b9 or b13 is left out (its key dark), a natural 11 over a major third and a 7th drops the third (G11 = G F A C).
+  Four notes at most, chosen as a player would: root, top extension, 7th, third, the rest, the fifth last. KEYS and
+  SCALE+ keep the 6 DIM m7 MIN M7 MAJ 9 layout. Names: m11, 13, maj13, M7#11, m(11), (#11), 13sus ...
 - **STRUM HUMAN** (SCL > CHORD, STRUM's last value): the chord rolled as a hand plays it, never twice the same:
   most strokes over 14..42 ms, one in four nearly together; uneven gaps; DOWN now and then an upstroke; each press
   its own loudness, each string its own, the first struck and the top voice a little louder. No RAM: a one-byte seed

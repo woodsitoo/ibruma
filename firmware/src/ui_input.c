@@ -422,7 +422,8 @@ static uint32_t play_key_led(const track_t *t, uint32_t k)
         if ((fm1_in.notes >> k) & 1u) return KL_ON;
         for (i = CSEL_N; i < 27u; i++)                  /* (a root held: its degree) */
             if (((fm1_in.notes >> i) & 1u) && kb_note[i] < 128u && kb_trk[i] == ti) { root = kb_note[i]; break; }
-        return !chord_scale_on(t) || ((chord_scale_avail(t, (int32_t)root) >> k) & 1u) ? KL_DIM : KL_OFF;
+        return !chord_scale_on(t) || (((t->p[P_CHRD] == CH_SCALE ? chord_scale2_avail(t, (int32_t)root) :
+                                         chord_scale_avail(t, (int32_t)root)) >> k) & 1u) ? KL_DIM : KL_OFF;
     }
     n = kb_map(t, k);
     if (chord_keys_on(t) && n < 128u && !((fm1_in.notes >> k) & 1u)) {   /* KEYS / SCALE: the suggested next chord's */

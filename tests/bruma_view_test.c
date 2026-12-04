@@ -35,8 +35,8 @@ int main(int argc, char **argv)
     int bad = 0;
     static uint16_t a[240 * 240], b0[240 * 240];
     track_t *t;
-    /* the progression: keys from F3 (0); C4 7, D4 9, F4 12, G4 14, A4 16, B4 18; chord keys G3 2 (m7) */
-    static const struct { uint8_t key, sel; } PROG[] = {{7, 0}, {16, 0}, {12, 0}, {14, 2}, {7, 0}, {9, 2}, {14, 0}, {18, 0}, {7, 0}};
+    /* the progression: keys from F3 (0); C4 7, D4 9, F4 12, G4 14, A4 16, B4 18; SCALE's 7 is F3, key 0: sel 1 */
+    static const struct { uint8_t key, sel; } PROG[] = {{7, 0}, {16, 0}, {12, 0}, {14, 1}, {7, 0}, {9, 1}, {14, 0}, {18, 0}, {7, 0}};
     bv_dir = argc > 1 ? argv[1] : 0;
     ui_power_on();
     t = &trk[0];
@@ -53,7 +53,7 @@ int main(int argc, char **argv)
         bad += check("at rest: the Ü in the middle (white), no creature", lit > 200u && bv_morph == 0u);
     }
     for (uint32_t s = 0; s < NELEM(PROG); s++) {
-        if (PROG[s].sel) key_down(PROG[s].sel);
+        if (PROG[s].sel) key_down(PROG[s].sel - 1u);       /* (sel: the chord key + 1) */
         key_down(PROG[s].key);
         bv_frames(14);                                          /* held: the Ü turns into the chord */
         if (s == 0u) memcpy(b0, host_screen, sizeof b0);        /* C (I): rest */
@@ -64,7 +64,7 @@ int main(int argc, char **argv)
         }
         if (s == 3u) memcpy(a, host_screen, sizeof a);          /* G7 (V): tension */
         key_up(PROG[s].key);
-        if (PROG[s].sel) key_up(PROG[s].sel);
+        if (PROG[s].sel) key_up(PROG[s].sel - 1u);
         bv_frames(s + 1u == NELEM(PROG) ? 40u : 6u);           /* let go: back towards the Ü */
     }
     bad += check("  let go: back to the Ü", bv_morph == 0u);

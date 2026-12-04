@@ -250,13 +250,19 @@ static void chord_name(char *b, uint32_t root, uint32_t mask)
         q = d7 ? "dim7" : m7 ? "m7b5" : "dim";
     else if (ma && !mi && s5 && !p5)
         q = m7 ? "+7" : M7 ? "+M7" : "aug";
-    else if (ma && !mi)
-        q = m7 ? "7" : M7 ? "maj7" : d7 ? "6" : "";
-    else if (mi)
-        q = m7 ? "m7" : M7 ? "mM7" : d7 ? "m6" : "m";
+    else if (ma && !mi) {                               /* (BRÜMA 2: SCALE's 11 and 13) */
+        uint32_t e11 = (mask >> 5) & 1u, s11 = b5 && (p5 || m7 || M7);
+        q = m7 ? (d7 ? "13" : e11 ? "11" : "7") : M7 ? (d7 ? "maj13" : e11 ? "maj11" : "maj7") : d7 ? "6" :
+            e11 ? "add11" : "";
+        if (s11) { x = "#11"; if (!*q) { q = "(#11)"; x = ""; } else if (str_eq(q, "maj7")) q = "M7"; }
+    } else if (mi)
+        q = m7 ? (d7 ? "m13" : (mask >> 5) & 1u ? "m11" : "m7") : M7 ? "mM7" : d7 ? "m6" :
+            (mask >> 5) & 1u ? "m(11)" : "m";
     else if ((mask >> 5) & 1u) {                        /* no third: suspended */
-        q = m7 ? "7" : "";
-        x = "sus4";
+        q = m7 ? (d7 ? "13" : "7") : M7 ? "M7" : "";
+        x = (mask >> 2) & 1u && (m7 || M7) ? "" : (m7 && d7) || M7 ? "sus" : "sus4";   /* (7 characters at most) */
+        if (!*x) q = m7 ? (d7 ? "13" : "11") : "maj11";  /* (7 9 11, no third: the eleventh chord) */
+        if (m7 && d7 && !*x) x = "sus";
     } else if ((mask >> 2) & 1u) {
         q = m7 ? "7" : "";
         x = "sus2";
@@ -269,7 +275,13 @@ static void chord_name(char *b, uint32_t root, uint32_t mask)
             {"aug", "aug9"}, {"+7", "+9"}, {"+M7", "+M9"},
         };
         uint32_t i;
-        if (*x) {                                   /* sus4: 9sus4, or sus2 and sus4 together */
+        if (str_eq(q, "11") || str_eq(q, "maj11") || str_eq(q, "m11") || str_eq(q, "13") || str_eq(q, "m13") ||
+            str_eq(q, "maj13")) {
+            /* (an 11th or 13th chord holds its 9 by name) */
+        } else if (*x && str_eq(x, "#11")) {             /* (M7#11 holds its 9 by name too) */
+            for (i = 0; !str_eq(q, "M7") && i < NELEM(NINE); i++)
+                if (str_eq(q, NINE[i][0])) { q = NINE[i][1]; break; }
+        } else if (*x) {                            /* sus4: 9sus4, or sus2 and sus4 together */
             if (m7) q = "9";
             else { q = "sus24"; x = ""; }
         } else
