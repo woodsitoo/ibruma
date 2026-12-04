@@ -231,7 +231,17 @@ static uint32_t eng_step(uint32_t e, int32_t dir)
 /* the parts at power-on and in a new song (engine, preset; the steps empty): poly, bass, lead, drums. IT'S A
  * PROPHET 5, FM6 SOLID BASS, CZ-1 SYNTH.LEAD 1, 808 KIT (until 2026-10-16: PROPHET FUNK BASS II, FM6 PAD, SID INIT
  * SID, 808 KIT) */
+#define FM6_BRUMA_SOFT_PIANO 12u                  /* BRÜMA: its main sound, 13th of FM6_BRUMA (tools/gen_fm6_patches.py) */
+#define TRK_SOFT_PIANO (24u + FM6_BRUMA_SOFT_PIANO) /* FM6 F1..F24, then BRÜMA's */
+#ifndef BRUMA_LIB
+#define BRUMA_LIB 1                               /* BRÜMA's library (browse.c bruma_lib) and power-on sounds; 0: Melodee's */
+#endif
+#if BRUMA_LIB
+static const uint8_t TRK_DEF[NPART][2] = {{ENGI_FM6, TRK_SOFT_PIANO}, {ENGI_FM6, TRK_SOFT_PIANO}, {ENGI_FM6, TRK_SOFT_PIANO},
+                                          {ENGI_DRUM, 0}};   /* BRÜMA: the soft piano, a drum kit */
+#else
 static const uint8_t TRK_DEF[NPART][2] = {{ENGI_PROPHET, 1}, {ENGI_FM6, 10}, {ENGI_CZ, 52}, {ENGI_DRUM, 0}};
+#endif
 /* track k's power-on engine and preset: TRK_DEF's, a MIDI-only track the MIDI Track's */
 static uint32_t trk_def_engine(uint32_t k) { return k < NPART ? TRK_DEF[k][0] : ENGI_MIDI; }
 static uint32_t trk_def_preset(uint32_t k) { return k < NPART ? TRK_DEF[k][1] : 0u; }

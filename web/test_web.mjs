@@ -1204,9 +1204,9 @@ async function editorFm6() {
   [...m.access.inputs.values()][0].onmidimessage = (e) => link.receive(e.data);
   const rq = (x) => link.request(x), C = E.CMD;
   const info = E.parse[C.INFO](await rq(E.req.info()));
-  ok(info.fm6 && info.fm6.factory === 36 && info.fm6.bank === 0, "FM6: INFO tag (36 factory: Melodee's 24, BRÜMA's 12; no patch bank)");
+  ok(info.fm6 && info.fm6.factory === 37 && info.fm6.bank === 0, "FM6: INFO tag (37 factory: Melodee's 24, BRÜMA's 13; no patch bank)");
   const list = E.parse[C.FM6_LIST](await rq(E.req.fm6List()));
-  ok(list.slots.length === 36 && list.slots[0].name === "TINE EP" && list.slots[9].name === "BRASS SECT" && list.slots[24].name === "DAISY EP", "FM6: factory voice list");
+  ok(list.slots.length === 37 && list.slots[0].name === "TINE EP" && list.slots[9].name === "BRASS SECT" && list.slots[24].name === "DAISY EP", "FM6: factory voice list");
   let p = E.parse[C.FM6_PUT](await rq(E.req.fm6Put(1,4,F6.INIT_PK)));
   ok(p.rc === 3, "FM6: retired bank writes report no bank");
   const mine = F6.setName(F6.factory(2), "my bass");

@@ -29,7 +29,7 @@ static const char *const PRESET_CAT[NENGINES] = {
 #endif
     [3] = "OLBBBBBBLLLLLLLLPSPPGGKKUUERFFFF",          /* SID */
     [10] = "DDDDDD",                                    /* DRUM: the kits (808, 909, SID, SID DIGI, CR78, FM) */
-    [12] = "KEBRPEGUKRBEEKGSPLUEWEBEO",                 /* FM6, INIT VOICE */
+    [12] = "KEBRPEGUKRBEEKGSPLUEWEBEKWKBUEPPEPPKKO",    /* FM6: F1..F24, BRÜMA's 13, INIT VOICE */
     [ENGI_CZ] = "ORRRSSSSSUUUBBBBURWSWWWWUKKKKKKKKGGGGGPPPEEEEEDEESSULLLLFDDDEFFFF",   /* INIT TONE, Casio's 64 */
     [ENGI_PROPHET] =                                    /* INIT, Sequential's 200 */
         "OOOKBPROOOGKLPWPOLOUUBEOEGFPOOBOEOOODDDEOOGKSGBPEPPLBROOOOPOKPKOFOSOOEPRODFLFOOEOULWOPBOLOPKFORGLPOBULROOSKOO"
@@ -262,6 +262,15 @@ static int list_keep(uint32_t m, uint32_t src, uint32_t k)
            m >= LM_CAT && m < LM_N ? entry_cat(src, k) == CAT_ORDER[m - LM_CAT] : 0;
 }
 
+/* BRÜMA's library: the factory sounds the browser shows. The drum kits, and BRÜMA's own chosen ones (more join by
+ * a line here); the rest stay in the firmware, hidden: projects and the editor still load them by number */
+_Static_assert(FM6_NFACTORY + FM6_NROM == 24u, "engines.c TRK_SOFT_PIANO counts F1..F24");
+static int bruma_lib(uint32_t e, uint32_t k)
+{
+    if (!BRUMA_LIB || e == ENGI_DRUM) return 1;
+    return e == ENGI_FM6 && k == FM6_NFACTORY + FM6_NROM + FM6_BRUMA_SOFT_PIANO;
+}
+
 /* one pass over the list LIST keeps: *total its length; the place of entry (ws, wk) (total: not in it); entry n in
  * *as, *ak (USER_GENERAL, UP_SLOTS past the end). The segments: 2 per engine in ENGINE_ORDER (factory, native), then
  * the user presets */
@@ -294,6 +303,8 @@ static uint32_t list_scan(uint32_t m, uint32_t ws, uint32_t wk, uint32_t n, uint
             for (i = 0; i < len; i++) {
                 k = (i + init) % len;
                 if (slot && (!up_used(k) || up_engine(k)!=eng_vis(seg/2u)))
+                    continue;
+                if (!slot && !bruma_lib(src, k))          /* (BRÜMA: its library only) */
                     continue;
                 if (!list_keep(m, src, k))
                     continue;

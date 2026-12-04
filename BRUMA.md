@@ -25,8 +25,12 @@ What BRÜMA adds (SCL > CHORD, CHRD):
   LADDR, DRIVE, SYNC (syncopated), BALLD (ballad) over the held chord, with accents; HARP runs three octaves. The
   chord view shows the sounding arp note as a spark on the creature's rim. On a MIDI Track (5..8) the arp goes out
   over USB MIDI, to play an instrument on a computer (`tests/bruma_arp_test.c`).
-- **FM6 presets F25..F36**: lo-fi bedroom pop (DAISY EP, TAPE FLUTE, JAZZ DX, BEDROOM BS, HYPER PLK, TOY BELL)
-  and ambient (MIST PAD, GLASS AIR, SLOW BELLS, DRONE, SHIMMER, DUST KEYS); `tests/bruma_presets_demo.c` plays them.
+- **The library**: the sound browser lists the drum kits and SOFT PIANO only (`browse.c bruma_lib`; more join by a
+  line); power-on tracks 1..3 play SOFT PIANO, track 4 a kit. The other sounds stay in the firmware, hidden, so
+  projects and the editor still load them. Build with `-DBRUMA_LIB=0` for Melodee's library and sounds
+  (`tests/ui_test.c` runs both ways).
+- **FM6 presets F25..F37** (hidden but SOFT PIANO for now): lo-fi bedroom pop (DAISY EP, TAPE FLUTE, JAZZ DX, BEDROOM BS, HYPER PLK, TOY BELL)
+  and ambient (MIST PAD, GLASS AIR, SLOW BELLS, DRONE, SHIMMER, DUST KEYS), SOFT PIANO, the main sound; `tests/bruma_presets_demo.c` plays them.
 - **The power-on splash**: the Bruma logo rising out of a mist, the BRÜMA wordmark, a progress bar.
 - **Palettes**: BRUMA (the default: black, flat, one fixed colour per knob) and CLASSIC (white, silver header,
   glossy selection bars).

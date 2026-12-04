@@ -1745,12 +1745,12 @@ static int test_display_preferences(void)
     {
         int steps_ok = settings.palette == 2;
         for (uint32_t k = 3; k < NPALETTES; k++) { turn(EN_K1, 1); steps_ok &= settings.palette == k; }
-        bad += check("COLOR KNOB 1 steps on through SUNSET .. LO-FI, then wraps to NIGHT",
-                     steps_ok && (turn(EN_K1, 1), settings.palette == UI_DEFAULT_INDEX));
+        bad += check("COLOR KNOB 1 steps on through SUNSET .. LO-FI, CLASSIC, BRUMA, then wraps to NIGHT",
+                     steps_ok && (turn(EN_K1, 1), settings.palette == 0u));
     }
     press(B_OCTDN);
     bad += check("OCT- leaves display preferences without changing musical state",
-                 !ui.menu && settings.palette == UI_DEFAULT_INDEX && !memcmp(sounds, trk, sizeof sounds));
+                 !ui.menu && settings.palette == 0u && !memcmp(sounds, trk, sizeof sounds));
     return bad;
 }
 

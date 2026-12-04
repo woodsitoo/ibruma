@@ -222,10 +222,21 @@ BRUMA = [
         op(r=(88, 26, 18, 40), l=(99, 85, 0, 0), ol=72, det=3, kvs=1),
         op(r=(90, 40, 28, 50), l=(99, 70, 0, 0), ol=36, kvs=3)],
         fb=2, lfs=22, lfd=0, lpmd=13, lfw=0, lpms=4)),
+    # BRÜMA's main sound: a soft felt piano. A warm body (carrier 1 under a gentle modulator, brighter the harder the
+    # key), a detuned twin for width, an octave above fading early, a short hammer tick; decays like a struck string,
+    # shorter up the keyboard (rate scaling)
+    ("SOFT PIANO", voice("SOFT PIANO", 5, [
+        op(r=(94, 32, 22, 48), l=(99, 78, 0, 0), ol=99, kvs=2, rs=3),
+        op(r=(95, 42, 26, 52), l=(99, 62, 0, 0), ol=54, kvs=6, rs=3),
+        op(r=(94, 30, 21, 48), l=(99, 80, 0, 0), ol=84, det=9, kvs=2, rs=3),
+        op(r=(95, 45, 28, 52), l=(99, 55, 0, 0), ol=42, kvs=5, rs=3),
+        op(r=(96, 44, 30, 50), l=(99, 50, 0, 0), ol=62, fc=2, kvs=3, rs=4),
+        op(r=(99, 80, 60, 60), l=(99, 0, 0, 0), ol=56, fc=5, kvs=7, rs=4)],
+        fb=1, lpms=0)),
 ]
 # their presets' DTUN (the carriers' chorus, eng_fm6.c) and MONO, in BRUMA's order
-BRUMA_DTUN = [26, 20, 18, 0, 10, 0, 44, 36, 14, 30, 34, 30]
-BRUMA_MONO = [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0]
+BRUMA_DTUN = [26, 20, 18, 0, 10, 0, 44, 36, 14, 30, 34, 30, 8]
+BRUMA_MONO = [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 assert len(BRUMA_DTUN) == len(BRUMA_MONO) == len(BRUMA) and all(len(n) <= 10 for n, _ in BRUMA)
 
 

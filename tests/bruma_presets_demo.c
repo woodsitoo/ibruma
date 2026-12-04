@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 BRÜMA contributors */
-/* BRÜMA's FM6 presets (tools/gen_fm6_patches.py BRUMA, F25..F36) playing chords through the real engine and
+/* BRÜMA's FM6 presets (tools/gen_fm6_patches.py BRUMA, F25..) playing chords through the real engine and
  * effects: the lo-fi ones a I vi IV V progression (C Am F G, sevenths on the keys), the ambient ones long held
  * chords with more reverb, the bass its roots. Checks each is loud enough to hear next to the factory's TINE EP
  * and never clips; writes DIR/NN_NAME.wav to listen to.
@@ -85,7 +85,7 @@ int main(int argc, char **argv)
     double pk, ref = play(0, 0, &pk), r;                   /* TINE EP, the factory's, through the same chords */
     int bad = 0;
     printf("presets: TINE EP (reference) rms %.1f dB\n", ref);
-    for (uint32_t pi = 24; pi < 36u; pi++) {
+    for (uint32_t pi = 24; pi < 24u + FM6_NBRUMA; pi++) {
         r = play(dir, pi, &pk);
         int ok = pk < -0.5 && pk > -12.0 && r > ref - 18.0;   /* no clipping; heard (plucks decay: their peak) */
         printf("presets: %-11s rms %6.1f dB  peak %6.1f dB  %s\n", ENG_FM6.presets[pi].name, r, pk, ok ? "ok" : "FAIL");
