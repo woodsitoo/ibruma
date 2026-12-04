@@ -98,6 +98,18 @@ static uint32_t scale_mask(const track_t *t)
     return SCALE_MASK[clamp(t->p[P_SCALE], 0, SCALE_LEGACY - 1)];
 }
 
+/* NOTES (params.c): flats? AUTO by the selected track's key: minor (a minor third, no major one) C D Eb F G Bb,
+ * else (major) Db Eb F Ab Bb */
+static int note_flats(void)
+{
+    const track_t *t = TSEL;
+    uint32_t r, m;
+    if (note_accid != ACC_AUTO) return note_accid == ACC_FLAT;
+    r = (uint32_t)((t->p[P_ROOT] % 12 + 12) % 12);
+    m = scale_mask(t);
+    return (int)((((m >> 3) & 1u) && !((m >> 4) & 1u) ? 0x4ADu : 0x52Au) >> r & 1u);
+}
+
 static uint32_t scale_count(const track_t *t)
 {
     if (micro_scale(t)) return micro_scale(t)->count;

@@ -31,6 +31,7 @@ static void expect(track_t *t, uint32_t input, const uint8_t *want, uint32_t cou
         assert(0);
     }
     chord_auto_name(text, (uint32_t)root, mask);
+    if (strcmp(text, name)) printf("name %s, want %s\n", text, name);
     assert(!strcmp(text, name));
 }
 static void musical_examples(void)
@@ -55,7 +56,7 @@ static void musical_examples(void)
     t->p[P_SCALE] = 13;
     expect(t, 60, (const uint8_t[]){60,64,68}, 3, "Caug");
     t->p[P_SCALE] = 12;
-    expect(t, 66, (const uint8_t[]){66,70,75}, 3, "F# set");
+    expect(t, 66, (const uint8_t[]){66,70,75}, 3, "Gb set");   /* (C blues: a minor key, NOTES AUTO spells flats) */
     t->p[P_SCALE] = 0;
     expect(t, 61, (const uint8_t[]){61,65,68}, 3, "C#");
     t->p[P_SCALE] = 1; t->p[P_TRANS] = 1; t->p[P_QUANT] = Q_ALL;

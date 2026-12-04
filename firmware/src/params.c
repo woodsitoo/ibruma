@@ -72,7 +72,15 @@ static const char *const N_MIDI_INPUT[] = {"USB", "TRS"
 #endif
 };
 static const char *const N_ROUTE[] = {"CH1-4", "SEL", "CH5-8", "CH9-12", "CH13-16"}; /* Keep saved CH1-4/SEL ids; append ranges. */
-static const char *const N_NOTE[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+/* NOTES (SCL's list, BRÜMA): the notes' names with sharps or flats. AUTO: as the selected track's key writes them
+ * (flats in F Bb Eb Ab Db major and D G C F Bb Eb minor). A device setting (settings_persist.c, ext.lights' bits 8..9) */
+enum { ACC_AUTO, ACC_SHARP, ACC_FLAT, ACC_N };
+static const char *const N_ACC[ACC_N] = {"AUTO", "#", "b"};
+static int16_t note_accid;
+static const char *const N_NOTE_SH[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+static const char *const N_NOTE_FL[] = {"C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"};
+static int note_flats(void);                            /* (below the tracks: TSEL's key) */
+#define N_NOTE (note_flats() ? N_NOTE_FL : N_NOTE_SH)
 static const char *const N_DASH[] = {"--"};
 static const char *const N_GO[] = {"--", "GO"};
 static const char *const N_BOOT[] = {"OFF", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32"};   /* (PROJ_SLOTS) */
@@ -591,7 +599,7 @@ enum { SC_TRACK, SC_GLOBAL, SC_ENGINE, SC_STEP, SC_TRK,   /* SC_TRK: the TRACKS 
 enum { GR_NONE, GR_ADSR, GR_LFO, GR_STEPS, GR_ARP, GR_SCALE, GR_ROLL, GR_BROWSE, GR_SLOTS, GR_USER, GR_TRK,
        GR_MOD, GR_PATS, GR_SONG, GR_MOTION, GR_CHORD, GR_SLICES,
        GR_FMEG, GR_FMPEG, GR_FMSTORE, GR_CZTOOLS, GR_SCALE_PICKER, GR_DRUMHIT, GR_PATGRID,
-       GR_FXRACK }; /* NOTES shares GR_ROLL for steps and recorded events */
+       GR_FXRACK, GR_GUIDE }; /* GR_GUIDE: SCL > LIST (ui_guide.c). NOTES shares GR_ROLL for steps and recorded events */
 
 typedef struct {
     const char *title;
@@ -608,6 +616,7 @@ typedef struct {
     {t " L5-8", FAM_EDIT, SC_CZ1, GR_NONE, {LCZ_EBASE(l, e) + 12, LCZ_EBASE(l, e) + 13, LCZ_EBASE(l, e) + 14, LCZ_EBASE(l, e) + 15}}, \
     {t " POINT", FAM_EDIT, SC_CZ1, GR_NONE, {LCZ_EBASE(l, e) + 16, LCZ_EBASE(l, e) + 17, 0xFF, 0xFF}}
 
+#define G_ACCID 0xFDu                                   /* SCL > NOTES: sharps or flats (note_accid, the device's) */
 #define G_PROJECT_RECQ 0xFEu                            /* shared recording QNT, mirrored in track slots for storage/protocol compatibility */
 static const page_t PAGES[] = {
     /* FX (docs/design README "FX rack"): the track's rack, its three slots (shown while they hold an effect), the
@@ -632,6 +641,9 @@ static const page_t PAGES[] = {
     {"CHORD", FAM_SCL, SC_TRACK, GR_CHORD, {P_CHRD, P_VOIC, P_STRUM, P_STROKE}},   /* SCL again: the chord keys (chord.c) */
     {"MPC", FAM_SCL, SC_TRACK, GR_NONE, {P_MPCDEG, 0xFF, 0xFF, 0xFF}},   /* the degree of each bank's pad 02: a row of SCL's list
                                                                           * (QNT MPC only), not a page of its own */
+    {"LIST", FAM_SCL, SC_TRACK, GR_GUIDE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* BRÜMA: the icons, the scale's chords, jazz and R&B
+                                                                      * progressions (ui_guide.c) */
+    {"NOTES", FAM_SCL, SC_GLOBAL, GR_NONE, {G_ACCID, 0xFF, 0xFF, 0xFF}},   /* sharps or flats: a row of SCL's list */
     {"EDIT 1", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E0, P_E1, P_E2, P_E3}},
     {"EDIT 2", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E4, P_E5, P_E6, P_E7}},
     {"DRUM SOUND",FAM_EDIT,SC_DRUM,GR_NONE,{0,1,2,3}},
@@ -866,6 +878,11 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
     if (pg->scope == SC_STEP || pg->scope == SC_TRK) {
         *valp = 0;
         return 0;
+    }
+    if (id == G_ACCID) {                             /* NOTES: the device's (settings) */
+        static const param_desc_t accid = PE("NOTES", N_ACC, 0);
+        *valp = &note_accid;
+        return &accid;
     }
     if (id == G_PROJECT_RECQ) {                      /* TEMPO's project-wide recording quantization */
         *valp = &TSEL->p[P_RECQ];

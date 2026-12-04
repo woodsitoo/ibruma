@@ -1190,11 +1190,12 @@ static void draw_confirm(void)
 #include "ui_slots.c"                                   /* PROJECT, USER, the STOREs: their slots */
 #include "ui_motion.c"                                  /* MOTION: its lanes */
 #include "ui_scales.c"                                  /* SCALES: a screen of its own */
+#include "ui_guide.c"                                   /* SCL > LIST (BRÜMA): the guide */
 #include "ui_designer.c"                                /* guided native sound creation */
 static int own_screen(void)                             /* a page drawn whole by its own code, no cards or footer */
 {
     uint32_t g = cur_page()->graph;
-    return !ui.home && (g == GR_BROWSE || g == GR_PATGRID || g == GR_SONG || g == GR_SCALE_PICKER);
+    return !ui.home && (g == GR_BROWSE || g == GR_PATGRID || g == GR_SONG || g == GR_SCALE_PICKER || g == GR_GUIDE);
 }
 /* the page (or Stage): its own screen, the redesign's, else its cards, panel and footer */
 static void draw_page(void)
@@ -1224,6 +1225,8 @@ static void draw_page(void)
             browser_draw();
         else if (cur_page()->graph == GR_SCALE_PICKER)
             scales_draw();
+        else if (cur_page()->graph == GR_GUIDE)
+            guide_draw();
         else if (cur_page()->graph == GR_SONG)
             song_draw();
         else {

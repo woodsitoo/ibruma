@@ -43,7 +43,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import aa_raster as ar  # noqa: E402
 
 FONTS = Path(__file__).resolve().parents[1] / "fonts"
-EXTRAS = [0xA9, 0xB0, 0xB7, 0xC4, 0xD6, 0xDC, 0xE4, 0xF6, 0xFC, 0x2026]  # (c) deg . A: O: U: a: o: u: (Latin-1), ...
+EXTRAS = [0xA9, 0xB0, 0xB7, 0xC4, 0xD6, 0xDC, 0xE4, 0xF6, 0xFC, 0x2026,  # (c) deg . A: O: U: a: o: u: (Latin-1), ...
+          0xE1, 0xE9, 0xED, 0xF3, 0xFA, 0xF1]   # BRÜMA's Spanish (SCL > LIST): a' e' i' o' u' n~
 CODE = {0x2026: 0x85}                  # characters outside Latin-1 -> their one-byte code in the firmware
 PHASES = 2                             # horizontal phases per glyph (aa_raster.raster_font): LB and TX
 LEVELS = [4]                           # alpha steps kept of the 16 (--levels)

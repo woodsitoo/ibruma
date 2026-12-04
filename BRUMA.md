@@ -25,6 +25,14 @@ What BRÜMA adds (SCL > CHORD, CHRD):
   LADDR, DRIVE, SYNC (syncopated), BALLD (ballad) over the held chord, with accents; HARP runs three octaves. The
   chord view shows the sounding arp note as a spark on the creature's rim. On a MIDI Track (5..8) the arp goes out
   over USB MIDI, to play an instrument on a computer (`tests/bruma_arp_test.c`).
+- **SCL > LIST** (SCL pressed until LIST; `ui_guide.c`): a pocket guide in four tabs (KNOB 1; KNOB 2 or PRESETS
+  the row). *Iconos*: what each emotion icon means. *Acordes*: the chords of the track's scale and key, per degree
+  the triad, seventh and ninth with the chord keys to hold drawn small (F3..B3, the ones to hold lit). *Jazz* and
+  *R&B*: progressions (ii-V-I, turnaround, círculo, bossa, backdoor, tritone sub, minor ii-V-i; neo-soul, slow jam,
+  royal road, vamp, soul, gospel, minor groove) spelt in the track's key; a chord outside the scale is marked +
+  (play it with CHRD SCALE+ or KEYS).
+- **SCL > Notes**: AUTO, # or b. AUTO spells as the key does (flats in F Bb Eb Ab Db major, D G C F Bb Eb minor).
+  A device setting (saved with the LIGHTS word). The fonts gained á é í ó ú ñ.
 - **The library**: the sound browser lists the drum kits and SOFT PIANO only (`browse.c bruma_lib`; more join by a
   line); power-on tracks 1..3 play SOFT PIANO, track 4 a kit. The other sounds stay in the firmware, hidden, so
   projects and the editor still load them. Build with `-DBRUMA_LIB=0` for Melodee's library and sounds

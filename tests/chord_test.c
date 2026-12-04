@@ -93,7 +93,7 @@ static int theory(void)
                  chord_is(64, (const uint8_t[]){64, 68, 71, 74}) && name_is(64, "E7") && name_is(68, "G#dim7") &&
                  name_is(69, "AmM7"));
     t->p[P_SCALE] = 1; t->p[P_ROOT] = 3;                           /* Eb major */
-    bad += check("Eb major DIA7 on Bb: Bb D F Ab (A#7)", chord_is(58, (const uint8_t[]){58, 62, 65, 68}) && name_is(58, "A#7"));
+    bad += check("Eb major DIA7 on Bb: Bb D F Ab (Bb7: NOTES AUTO, flats in Eb)", chord_is(58, (const uint8_t[]){58, 62, 65, 68}) && name_is(58, "Bb7"));
     t->p[P_SCALE] = 3; t->p[P_ROOT] = 2; t->p[P_CHRD] = CH_DIA3;   /* D dorian */
     bad += check("D dorian DIA3 on D: Dm, on G: G (the major IV)", name_is(62, "Dm") && name_is(67, "G") &&
                  chord_is(67, (const uint8_t[]){67, 71, 74, 0}));

@@ -1088,6 +1088,10 @@ static void edit_param(uint32_t slot, int32_t steps)
         tracks_edit(slot, steps);
         return;
     }
+    if (pg->graph == GR_GUIDE) {                         /* SCL > LIST: KNOB 1 the tab, 2 the row (ui_guide.c) */
+        guide_edit(slot, steps);
+        return;
+    }
     if (pg->graph == GR_SCALE_PICKER) {
         scale_picker_edit(slot, slot == 1u ? list_accel(EN_K1 + slot, steps, scale_picker_count(), 0) : steps);
         return;
@@ -1200,6 +1204,11 @@ static void edit_param(uint32_t slot, int32_t steps)
     if (pg->scope == SC_GLOBAL && (pg->id[slot] == G_A4 || pg->id[slot] == G_BUDGET ||
                                    (pg->id[slot] >= G_WP5 && pg->id[slot] <= G_SAFETY))) {
         settings_save();
+        return;
+    }
+    if (pg->id[slot] == G_ACCID) {                      /* NOTES: the device's, saved; every name redrawn */
+        settings_save();
+        ui.force = 1;
         return;
     }
     if (pg->scope == SC_GLOBAL && pg->id[slot] == G_DRUMCH) { /* DRUM: the device's too */
@@ -1875,7 +1884,7 @@ static void page_knob_edit(uint32_t k, int32_t s)
     int16_t *hv;
     if (ui.home || pg->scope == SC_STEP || pg->scope == SC_TRK || ((pg->scope==SC_DRUM || pg->scope==SC_DRUMHIT) && pg->id[k]!=255) || page_desc(pg, k, &hv) ||
         (pg->graph == GR_USER && k == 0u) || ((pg->graph == GR_MOD || pg->graph == GR_FXRACK) && k == 1u)
-        || pg->graph == GR_SONG || pg->graph == GR_PATGRID || pg->graph == GR_SCALE_PICKER || (scale_settings_page(pg) && k == 1u)
+        || pg->graph == GR_SONG || pg->graph == GR_PATGRID || pg->graph == GR_SCALE_PICKER || pg->graph == GR_GUIDE || (scale_settings_page(pg) && k == 1u)
         || (pg->graph == GR_SLICES && k < 2u)) {       /* (not an empty column) */
         ui.hot_col = (uint8_t)k;
         ui.hot_t = 40;
@@ -2655,7 +2664,9 @@ static void ui_input(void)
 
     s = panel_enc(EN_PRESET);
     if (s) step_edit_combo();
-    if (s && !ui.home && cur_page()->graph == GR_SCALE_PICKER) {
+    if (s && !ui.home && cur_page()->graph == GR_GUIDE) {
+        guide_edit(1u, s);
+    } else if (s && !ui.home && cur_page()->graph == GR_SCALE_PICKER) {
         scale_picker_step(list_accel(EN_PRESET, s, scale_picker_count(), 0));
     } else if (s && (ui.home || cur_page()->graph == GR_BROWSE || cur_page()->graph == GR_PATGRID)) {
         /* PRESETS browses the selected part's sounds (all engines, then user presets) on HOME and the

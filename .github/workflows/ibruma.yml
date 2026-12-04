@@ -56,6 +56,10 @@ jobs:
           build/host/bruma_arp_test
           cc -O1 -w -Ibuild/gen -Ifirmware/src -o build/host/bruma_library_test tests/bruma_library_test.c -lm
           build/host/bruma_library_test
+          cc -O1 -w -Ibuild/gen -Ifirmware/src -o build/host/bruma_guide_test tests/bruma_guide_test.c -lm
+          build/host/bruma_guide_test
+          cc -O1 -w -Ibuild/gen -Ifirmware/src -o build/host/chord_auto_test tests/chord_auto_test.c -lm
+          build/host/chord_auto_test
           cc -O2 -ffp-contract=off -w -Ibuild/gen -Ifirmware/src -o build/host/bruma_presets_demo tests/bruma_presets_demo.c -lm
           build/host/bruma_presets_demo
       - name: Package
