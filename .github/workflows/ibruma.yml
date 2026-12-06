@@ -43,6 +43,20 @@ jobs:
           test "$(git -C "$AC79_SDK" rev-parse HEAD)" = d179b4484759423312073f5fbb232501aa491047
       - name: Build
         run: ./build.sh
+      - name: Flash by symbol (the 70 biggest, then by source family)
+        run: |
+          TC=$(python3 -c "import sys; sys.path.insert(0,'tools'); import build; print(build.toolchain())")
+          "$TC/common/bin/objdump" -t build/melodee.elf | awk '$0 ~ / (\.text|\.rodata|\.mres|\.data)/ {print strtonum("0x"$(NF-1)), $2" "$NF}' \
+            | grep -v "^0 " | sort -rn > build/syms.txt || true
+          head -70 build/syms.txt
+          python3 - <<'PY'
+          import re,collections
+          fam=collections.Counter()
+          for l in open('build/syms.txt'):
+              n,_,s=l.split(None,2); s=s.strip(); n=int(n)
+              k=re.match(r'[A-Za-z]+[0-9]*_?',s); fam[(k.group(0) if k else s)[:8].lower()]+=n
+          for k,v in fam.most_common(40): print(f"{v:8d} {k}")
+          PY
       - name: BRÜMA's own checks (chord keys, boot splash, chord view)
         run: |
           mkdir -p build/host
