@@ -29,6 +29,7 @@ static const char *const PRESET_CAT[NENGINES] = {
 #endif
     [3] = "OLBBBBBBLLLLLLLLPSPPGGKKUUERFFFF",          /* SID */
     [10] = "DDDDDD",                                    /* DRUM: the kits (808, 909, SID, SID DIGI, CR78, FM) */
+    [8] = "PKPPFFFEFUPP",                               /* GRAIN (BRÜMA): petal, ahh, birds, drops .. */
     [12] = "KEBRPEGUKRBEEKGSPLUEWEBEKWKBUEPPEPPKKO",    /* FM6: F1..F24, BRÜMA's 13, INIT VOICE */
     [ENGI_CZ] = "ORRRSSSSSUUUBBBBURWSWWWWUKKKKKKKKGGGGGPPPEEEEEDEESSULLLLFDDDEFFFF",   /* INIT TONE, Casio's 64 */
     [ENGI_PROPHET] =                                    /* INIT, Sequential's 200 */
@@ -267,7 +268,7 @@ static int list_keep(uint32_t m, uint32_t src, uint32_t k)
 _Static_assert(FM6_NFACTORY + FM6_NROM == 24u, "engines.c TRK_SOFT_PIANO counts F1..F24");
 static int bruma_lib(uint32_t e, uint32_t k)
 {
-    if (!BRUMA_LIB || e == ENGI_DRUM) return 1;
+    if (!BRUMA_LIB || e == ENGI_DRUM || e == 8u) return 1;   /* (the kits, GRAIN's sounds) */
     return e == ENGI_FM6 && k == FM6_NFACTORY + FM6_NROM + FM6_BRUMA_SOFT_PIANO;
 }
 

@@ -2080,7 +2080,7 @@ function makeMockDevice(opt = {}) {
     E("MIDI", ["USB", "TRS", "BLE"], 0), E("DRUM", ["OFF", ...Array.from({ length: 16 }, (_, i) => String(i + 1))], 10), E("ROUT", ["CH1-4", "SEL", "CH5-8", "CH9-12", "CH13-16"], 0), D("CPU", F.INT, 0, 0, 0),
     D("SLOT", F.INT, 1, 33, 1), E("BOOT", ["OFF", ...Array.from({ length: 32 }, (_, i) => String(i + 1))], 0), E("LOAD", NGO, 0), E("SAVE", NGO, 0),
     E("ENG", ["-", "-", "-", "SID", "-", "-", "-", "-",
-      "-", "-", "DRUM", "-", "FM6", "-", "-", "CZ-1", "-", "-", "-", "PROPHET", "-", "MIDI Track"], 0), D("A4", F.INT, 400, 480, 440, null, "Hz"),
+      "GRAIN", "-", "DRUM", "-", "FM6", "-", "-", "CZ-1", "-", "-", "-", "PROPHET", "-", "MIDI Track"], 0), D("A4", F.INT, 400, 480, 440, null, "Hz"),
     E("CLRSQ", NGO, 0), E("INIT", NGO, 0),
     ...Array.from({length:3},()=>D("",F.INT,0,127,0)),
   ];
@@ -2115,7 +2115,17 @@ function makeMockDevice(opt = {}) {
     {name:"-",titles:["-","-"],edit:Array(8).fill(NONE),presets:[]},   /* 5: retired VOICE; stored ID reserved */
     {name:"-",titles:["-","-"],edit:Array(8).fill(NONE),presets:[]},
     {name:"-",titles:["-","-"],edit:Array(8).fill(NONE),presets:[]},
-    {name:"-",titles:["-","-"],edit:Array(8).fill(NONE),presets:[]},
+    { name: "GRAIN", titles: ["GRAN", "SPRY"],   /* 8: BRÜMA's GRAIN (src/eng_grain.c): grains of the sounds it grows */
+      edit: [D("SRC", F.ENUM, 0, 7, 0, ["PETAL", "AHH", "BIRDS", "DROPS", "GLASS", "WIND", "SEEDS", "HALO"]),
+        D("POS", F.PCT, 0, 127, 34), D("SIZE", F.PCT, 0, 127, 92), D("DENS", F.PCT, 0, 127, 92), D("PTCH", F.SEMI, -24, 24, 0),
+        D("SPRD", F.PCT, 0, 127, 50), D("RAND", F.PCT, 0, 127, 12), D("TONE", F.PCT, 0, 127, 112)],
+      presets: [
+        P("PETAL CLOUD", [0,34,92,92,0,50,12,112], [60,90,127,96], 0), P("PETAL KEYS", [0,4,112,76,0,6,3,122], [0,84,110,72], 0),
+        P("BLOOM", [0,70,88,102,12,44,20,116], [74,96,127,104], 0), P("AHH CHOIR", [1,54,102,98,0,40,8,106], [72,92,127,100], 0),
+        P("VOX CHOPS", [1,44,40,62,12,84,34,118], [6,62,96,44], 0), P("BIRDSONG", [2,50,62,72,0,127,20,127], [30,84,127,90], 0),
+        P("RAINDROPS", [3,50,52,84,0,127,16,122], [14,84,127,92], 0), P("GLASS DUST", [4,22,70,102,12,62,26,127], [34,92,122,100], 0),
+        P("WIND", [5,50,118,100,0,127,6,84], [92,100,127,112], 0), P("SEED BOX", [6,50,36,82,0,112,12,122], [0,82,122,84], 0),
+        P("HALO PAD", [7,62,108,100,0,30,6,102], [84,100,127,112], 0), P("FROZEN", [7,46,127,112,0,0,2,96], [64,100,127,112], 0)] },
     {name:"-",titles:["-","-"],edit:Array(8).fill(NONE),presets:[]},
     { name: "DRUM", titles: ["KIT", "HIT"], edit: [D("KIT", F.ENUM, 4, 8, 4, ["808","909","SID","CR78","FM"]), D("TUNE", F.PCT, 0, 127, 64),
         D("TONE", F.PCT, 0, 127, 64), D("DECY", F.PCT, 0, 127, 64), D("SNAP", F.PCT, 0, 127, 64), D("ACC", F.PCT, 0, 127, 100),
@@ -2286,7 +2296,7 @@ function makeMockDevice(opt = {}) {
       st.tracks[st.sel].cz = CZ.init();
       st.p[33] = st.p[34] = st.p[35] = st.p[36] = 0;
     }
-    if (st.engine === FM6_E) st.tracks[st.sel].fm6 = FM6.FACTORY_PK[pi].slice();
+    if (st.engine === FM6_E) st.tracks[st.sel].fm6 = (FM6.FACTORY_PK[pi] || FM6.INIT_PK).slice();   /* (INIT VOICE: the init patch) */
     if(st.engine===19){st.tracks[st.sel].p5=pi?P5_FACTORY[pi-1].slice():P5.init();st.p[33]=st.p[34]=st.p[35]=st.p[36]=0;}   /* dry (ui.c p5_preset_loaded) */
   }
   function setEngine(ei) {
@@ -2900,11 +2910,11 @@ function enumLabel(d, v) {
 /* the order the device shows its engines in (src/engines.c ENGINE_ORDER): the lists here follow it, the protocol keeps
    the engine numbers. engineOrder(names): the indices of names in that order, "-" (a reserved number) left out; a name
    the list does not know (another firmware) follows in index order */
-const ENGINE_ORDER = ["PROPHET", "ANALOG", "FM6", "DIGITAL", "PHASE", "CZ-1", "SID", "VOICE", "NOISE",
+const ENGINE_ORDER = ["PROPHET", "ANALOG", "FM6", "GRAIN", "DIGITAL", "PHASE", "CZ-1", "SID", "VOICE", "NOISE",
   "DRUM", "MIDI Track"];
 function engineOrder(names) {
   const rank = (n) => { const k = ENGINE_ORDER.indexOf(n); return k < 0 ? ENGINE_ORDER.length : k; };
-  return (names || []).map((n, i) => i).filter((i) => !["-","SAMPLE","GRAIN","SLICE","OBXF"].includes(names[i])&&!(names.includes("PROPHET")&&names[i]==="ANALOG"))
+  return (names || []).map((n, i) => i).filter((i) => !["-","SAMPLE","SLICE","OBXF"].includes(names[i])&&!(names.includes("PROPHET")&&names[i]==="ANALOG"))
     .sort((a, b) => rank(names[a]) - rank(names[b]) || a - b);
 }
 

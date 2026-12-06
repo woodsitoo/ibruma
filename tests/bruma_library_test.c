@@ -9,17 +9,18 @@
 int main(void)
 {
     int bad = 0;
-    uint32_t total, n, k, src, kits = 0, piano = 0, other = 0;
+    uint32_t total, n, k, src, kits = 0, piano = 0, grain = 0, other = 0;
     ui_power_on();
     list_scan(LM_ALL, 0xFFFFFFFFu, 0, 0xFFFFFFFFu, &src, &k, &total);
     for (n = 0; n < total; n++) {
         src = preset_all_at(n, &k);
         if (src == ENGI_DRUM) kits++;
+        else if (src == 8u) grain++;
         else if (src == ENGI_FM6 && str_eq(ENGINES[src]->presets[k].name, "SOFT PIANO")) piano++;
         else other++, printf("  unexpected: %s %s\n", ENGINES[src]->name, ENGINES[src]->presets[k].name);
     }
-    bad += check("library: the browser lists the drum kits and SOFT PIANO, nothing else",
-                 kits == ENGINES[ENGI_DRUM]->npresets && piano == 1u && !other);
+    bad += check("library: the browser lists the drum kits, SOFT PIANO and GRAIN's sounds, nothing else",
+                 kits == ENGINES[ENGI_DRUM]->npresets && piano == 1u && grain == ENGINES[8]->npresets && !other);
     bad += check("  power-on: tracks 1..3 FM6 SOFT PIANO, track 4 a drum kit",
                  trk[0].engine == ENGI_FM6 && trk[1].engine == ENGI_FM6 && trk[2].engine == ENGI_FM6 &&
                  trk[3].engine == ENGI_DRUM && trk[0].preset == TRK_SOFT_PIANO &&

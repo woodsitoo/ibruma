@@ -25,6 +25,15 @@ What BRÜMA adds (SCL > CHORD, CHRD):
   LADDR, DRIVE, SYNC (syncopated), BALLD (ballad) over the held chord, with accents; HARP runs three octaves. The
   chord view shows the sounding arp note as a spark on the creature's rim. On a MIDI Track (5..8) the arp goes out
   over USB MIDI, to play an instrument on a computer (`tests/bruma_arp_test.c`).
+- **GRAIN** (engine 8, after FM6; `eng_grain.c`): a granular engine in the botánica / petalcore spirit. No
+  samples in flash: SRC picks a recipe (PETAL soft piano, AHH vowel, BIRDS, DROPS, GLASS, WIND, SEEDS kalimba,
+  HALO Cmaj9 pad) and the part synthesizes its 1.2 s source into its own RAM (~53 KB from the pool), 48 samples a
+  block (whole in ~0.4 s). Grains: Felucca's GRAIN core (Hann window, shared pool) with POS SIZE DENS PTCH SPRD RAND
+  TONE, 4 voices (a chord), 24 grains a part. 12 presets (PETAL CLOUD, PETAL KEYS, BLOOM, AHH CHOIR, VOX CHOPS,
+  BIRDSONG, RAINDROPS, GLASS DUST, WIND, SEED BOX, HALO PAD, FROZEN), in the library beside SOFT PIANO and the kits.
+  `tests/bruma_grain_demo.c` checks and renders them.
+- **No Bluetooth MIDI**: the BRÜMA build sets `MELODEE_BLE=0` (the workflow): USB MIDI only; that freed ~46 KB of
+  flash (GRAIN needed room: the app body was ~0.5 KB from full).
 - **SCALE's own chord keys** (BRÜMA 2): in CHRD SCALE the scale already makes each chord major or minor, so the
   seven keys F3..B3 colour it instead, every tone from the scale: **F3 7, F#3 SUS2, G3 9, G#3 SUS4, A3 11, A#3 4THS,
   B3 13**. White keys stack thirds left to right (7 + 9 a ninth chord, 7 + 9 + 11 an eleventh, 7 + 13 a
