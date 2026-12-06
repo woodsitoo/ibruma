@@ -42,6 +42,8 @@ jobs:
           fi
           test "$(git -C "$AC79_SDK" rev-parse HEAD)" = d179b4484759423312073f5fbb232501aa491047
       - name: Build
+        env:
+          MELODEE_BLE: "0"   # BRÜMA: no Bluetooth MIDI (USB only): the flash for GRAIN
         run: ./build.sh
       - name: Flash by symbol (the 70 biggest, then by source family)
         run: |
