@@ -839,6 +839,24 @@ static void key_on(uint32_t k, track_t *t)
     last_note = kb_note[k];
 }
 
+/* HOLD (BRÜMA, CHORD 2, P_CHOLD), as MiniLab 3's: the notes last played together keep sounding once let go, until
+ * new notes are played (they replace them: a key pressed when no other note key is down starts a new group) or HOLD
+ * is turned off. A held chord stays as it was let go: the chord keys let go after (or before) its root take nothing
+ * from it (with HOLD on, letting a chord key go changes no chord). The arp keeps playing held notes. Not on drum
+ * tracks. kb_held: the keys let go but held; kb_live: the note keys down now. */
+static uint32_t kb_held, kb_live;
+static int key_hold_on(const track_t *t) { return t->p[P_CHOLD] && !drum_track(t); }
+static void key_off(uint32_t k, track_t *t);
+static void key_hold_release(uint32_t keys)          /* the held keys in keys: off now */
+{
+    uint32_t k;
+    for (k = 0; k < 27u; k++)
+        if ((keys & kb_held) >> k & 1u) {
+            kb_held &= ~(1u << k);
+            key_off(k, &trk[kb_trk[k] % NTRK]);
+        }
+}
+
 /* A release cancels unplayed strings and releases exactly the started tones. */
 static void key_off(uint32_t k, track_t *t)
 {
@@ -889,7 +907,7 @@ static void chord_keys_changed(void)
 {
     uint32_t j;
     for (j = CSEL_N; j < 27u; j++)
-        if (kb_chn[j] && kb_note[j] != KB_SILENT && chord_keys_on(&trk[kb_trk[j] % NTRK]))
+        if (kb_chn[j] && kb_note[j] != KB_SILENT && !((kb_held >> j) & 1u) && chord_keys_on(&trk[kb_trk[j] % NTRK]))
             key_revoice(j, &trk[kb_trk[j] % NTRK]);
 }
 
@@ -955,6 +973,9 @@ static __attribute__((noinline)) void kb_lat(uint32_t k)
 static void keyboard_block(void)
 {
     uint32_t cur = fm1_in.notes, ch, k;
+    if (kb_held)                                  /* HOLD turned off: what it held ends */
+        for (k = 0; k < 27u; k++)
+            if ((kb_held >> k) & 1u && !key_hold_on(&trk[kb_trk[k] % NTRK])) key_hold_release(1u << k);
     ch = cur ^ kb_prev;                           /* keys also sound while entering steps */
     if (!ch) return;
     for (k = 0; k < 27u; k++) {
@@ -990,6 +1011,9 @@ static void keyboard_block(void)
                 kb_note[k] = (uint8_t)kb_map(&trk[kb_trk[k]], k);
             if (kb_note[k] == KB_SILENT)
                 continue;
+            if (kb_held && !kb_live) key_hold_release(kb_held);   /* HOLD: a new group replaces the held one */
+            if ((kb_held >> k) & 1u) key_hold_release(1u << k);
+            kb_live |= 1u << k;
             key_on(k, &trk[kb_trk[k]]);
 #ifdef FM1_INPUT_LAT
             kb_lat(k);
@@ -1005,11 +1029,13 @@ static void keyboard_block(void)
             }
             if ((kb_csel >> k) & 1u) {            /* a chord key let go (CHRD KEYS) */
                 chord_keys_up(k);
-                chord_keys_changed();
+                if (!key_hold_on(&trk[kb_trk[k] % NTRK])) chord_keys_changed();   /* (HOLD: the chord kept) */
                 continue;
             }
             if (kb_note[k] == KB_SILENT)
                 continue;
+            kb_live &= ~(1u << k);
+            if (key_hold_on(&trk[kb_trk[k] % NTRK])) { kb_held |= 1u << k; continue; }   /* HOLD: it keeps sounding */
             key_off(k, &trk[kb_trk[k] % NTRK]);
         }
     }

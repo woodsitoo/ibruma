@@ -551,7 +551,8 @@ static void bankl_restore_tail(const uint8_t *raw)
             const uint8_t *b = raw + BT(BL.trk) + (k - PROJ_TRK) * BANKL_TRK_BYTES;
             for (uint32_t i = 0; i < P_COUNT; i++) {
                 const param_desc_t *d = param_desc_of(ENGI_MIDI, i);
-                t->p[i] = param_reserved(i) ? 0 : (int16_t)clamp((int32_t)b[i] - 64, d->min, d->max);
+                t->p[i] = param_reserved(i) ? 0 : i == P_CHOLD ? (int16_t)((int32_t)b[i] - 64 == 1)   /* (HOLD: BRÜMA's 1 only) */
+                        : (int16_t)clamp((int32_t)b[i] - 64, d->min, d->max);
             }
             t->mpc_octave = (int8_t)((int32_t)b[P_COUNT] - 3);
         }

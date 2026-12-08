@@ -129,7 +129,7 @@ enum {                          /* per-track parameters */
     P_RESERVED33, P_RESERVED34, P_RESERVED35, P_RESERVED36,
     P_VOICE, P_GLIDE, P_PAN, P_MUTE,
     P_GLMODE, P_PRIO, P_ALLOC, P_DETUNE,
-    P_RESERVED45, P_RESERVED46, P_RESERVED47, P_RESERVED48,      /* retired effect format padding */
+    P_RESERVED45, P_RESERVED46, P_RESERVED47, P_RESERVED48,      /* retired effect format padding (45: BRÜMA's HOLD) */
     P_M1SRC, P_M1DST, P_M1AMT,                 /* modulation matrix (mod.c): 4 slots of SRC, DST, AMT; */
     P_M2SRC, P_M2DST, P_M2AMT,                 /* new common parameters go just before P_E0 (user presets */
     P_M3SRC, P_M3DST, P_M3AMT,                 /* and projects map by count) */
@@ -244,10 +244,11 @@ static int param_master_fx(uint32_t id){return id>=G_MFXTYPE && id<=G_MFX3CHAR;}
 #define G_WSID G_RESERVED7
 #define G_WDRUM G_RESERVED8
 #define G_SAFETY G_RESERVED9
+#define P_CHOLD P_RESERVED45     /* BRÜMA: CHORD 2's HOLD (seq.c kb_held); old projects: 0, OFF */
 #define G_DRREV G_RESERVED26
 
 static int param_reserved(uint32_t id)
-{ return (id>=P_RESERVED33 && id<=P_RESERVED36) || (id>=P_RESERVED45 && id<=P_RESERVED48); }
+{ return (id>=P_RESERVED33 && id<=P_RESERVED36) || (id>=P_RESERVED46 && id<=P_RESERVED48); }
 static int global_reserved(uint32_t id)
 { return (id>=G_RESERVED4 && id<=G_RESERVED11) || (id>=G_RESERVED24 && id<=G_RESERVED26); }
 

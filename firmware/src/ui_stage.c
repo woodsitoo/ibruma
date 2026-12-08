@@ -485,7 +485,7 @@ static void stage_row(uint32_t k)
           next * 131u + t->pattern * 7919u + len * 13u + ux.gen * 977u + ux.pal * 31u + n * 7u + (uint32_t)h * 211u + idle * 3u +
           lv * 50021u;
     if (wide)
-        sig += (uint32_t)t->p[P_AMODE] * 3001u + (uint32_t)t->p[P_AHOLD] * 37u + (uint32_t)t->p[P_CHRD] * 641u +
+        sig += (uint32_t)t->p[P_AMODE] * 3001u + (uint32_t)(t->p[P_AHOLD] + 2 * t->p[P_CHOLD]) * 37u + (uint32_t)t->p[P_CHRD] * 641u +
                (uint32_t)t->p[P_QUANT] * 1291u + (uint32_t)t->p[P_ROOT] * 17u + (uint32_t)t->p[P_SCALE] * 4099u;
     g = steps_hash(t) + len * 613u + ph * 104729u;
     char l1[24], l2[24];
@@ -519,7 +519,7 @@ static void stage_row(uint32_t k)
     more[0] = 0;
     if (wide) {                                         /* one track: what plays besides, on lines of its own */
         if (t->p[P_AMODE]) { str_cpy(more + str_len(more), "  ", 3); str_cpy(more + str_len(more), AM[clamp(t->p[P_AMODE], 0, 17)], 12); }
-        if (t->p[P_AHOLD]) str_cpy(more + str_len(more), "  HOLD", 8);
+        if (t->p[P_AHOLD] || t->p[P_CHOLD]) str_cpy(more + str_len(more), "  HOLD", 8);
         if (t->p[P_CHRD]) { str_cpy(more + str_len(more), "  ", 3); str_cpy(more + str_len(more), N_CHRD[clamp(t->p[P_CHRD], 0, (int32_t)NELEM(N_CHRD) - 1)], 8); }
         if (more[0])
             nx = text_lines(more + 2, ml, 2u, BOX_W - 6 - tx, lf);
