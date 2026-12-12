@@ -25,6 +25,7 @@ typedef struct {
     int16_t sg;                                  /* their level (Q12) */
     uint16_t lp;                                 /* TONE 64: the low-pass's Hz (16 kHz and up: none) */
     uint16_t out;                                /* the drum's level (Q12): the kit's balance */
+    uint8_t bursts;                              /* a clap: its noise in bursts (dlk_noise), 0 none (BRÜMA's kits) */
 } cr_sound_t;
 static const cr_sound_t CR_SOUNDS[CR_METAL + 2u] = {
     /* KICK: one network, low and soft, no sigh */
@@ -75,10 +76,11 @@ static inline __attribute__((always_inline)) int32_t cr_pulse(dlk_ch_t *c, uint3
 
 /* the lane struck: its drum's recipe at the hit's pitch and the knobs (q: P_E0..P_E7, dk: the HIT page's decay);
  * warm: the same drum rings (not fading): its networks are struck again as they ring. 1: from rest */
-static int cr_hit(dlk_ch_t *c, uint32_t sound, int32_t tune, const int16_t *q, int32_t dk, int warm)
+static int cr_hit(dlk_ch_t *c, const cr_sound_t *tab, uint32_t sound, int32_t tune, const int16_t *q, int32_t dk,
+                  int warm)
 {
-    uint32_t rec = (sound == D9_CH || sound == D9_OH) && q[6] ? CR_METAL + (sound == D9_OH) : sound;
-    const cr_sound_t *s = &CR_SOUNDS[rec];
+    uint32_t rec = tab == CR_SOUNDS && (sound == D9_CH || sound == D9_OH) && q[6] ? CR_METAL + (sound == D9_OH) : sound;
+    const cr_sound_t *s = &tab[rec];
     int32_t dec = dk + (s->dk ? q[3] - 64 : 0);
     float r = dlk_exp2((float)tune / 192.0f), lp = (float)s->lp * dlk_exp2((float)(q[2] - 64) / 21.0f);
     warm &= c->rec == rec;
@@ -96,7 +98,7 @@ static int cr_hit(dlk_ch_t *c, uint32_t sound, int32_t tune, const int16_t *q, i
         }
     dlk_set(&c->e[1], s->ms[0] / 2u + 1u, dec);  /* (the pitch's fall) */
     if (s->nf)
-        dlk_noise_set(c, s->nf, (float)s->nhz * r, (float)s->nq / 100.0f, s->nms, s->nrise, 0, dec,
+        dlk_noise_set(c, s->nf, (float)s->nhz * r, (float)s->nq / 100.0f, s->nms, s->nrise, s->bursts, dec,
                       sound == D9_SD ? s->ng * q[4] / 64 : s->ng);
     if (s->sq[0]) {
         c->sf = dlk_svf((float)s->shz * r, 3.0f);
@@ -109,9 +111,9 @@ static int cr_hit(dlk_ch_t *c, uint32_t sound, int32_t tune, const int16_t *q, i
 }
 
 /* the lane's drum, one block into y; 0 once it has rung out */
-static __attribute__((noinline)) int cr_run(dlk_ch_t *restrict c, int32_t *y, uint32_t n)
+static __attribute__((noinline)) int cr_run(dlk_ch_t *restrict c, const cr_sound_t *tab, int32_t *y, uint32_t n)
 {
-    const cr_sound_t *s = &CR_SOUNDS[c->rec];
+    const cr_sound_t *s = &tab[c->rec];
     uint32_t i, t0 = c->t;
     int live = t0 < DR_PEND;
     if (s->hz[0]) {                              /* the networks: struck by the pulse, ringing on */
@@ -131,7 +133,7 @@ static __attribute__((noinline)) int cr_run(dlk_ch_t *restrict c, int32_t *y, ui
         live |= pk >= DR_QUIET;
     }
     if (s->nf)
-        live |= dlk_noise(c, y, n, s->nf, 0);
+        live |= dlk_noise(c, y, n, s->nf, s->bursts);
     if (s->sq[0]) {                              /* the squares */
         int32_t e0, de = dre_next(&c->e[2], &e0);
         for (i = 0; i < n; i++) {

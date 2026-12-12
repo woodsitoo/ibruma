@@ -28,7 +28,7 @@ static const char *const PRESET_CAT[NENGINES] = {
     [11] = "FFFF",                                      /* NOISE */
 #endif
     [3] = "OLBBBBBBLLLLLLLLPSPPGGKKUUERFFFF",          /* SID */
-    [10] = "DDDDDD",                                    /* DRUM: the kits (808, 909, SID, SID DIGI, CR78, FM) */
+    [10] = "DDDDDDDDDDDDDD",                            /* DRUM: the kits (808, 909, SID, SID DIGI, CR78, FM; BRÜMA's 8) */
     [8] = "PKPPFFFEFUPP",                               /* GRAIN (BRÜMA): petal, ahh, birds, drops .. */
     [12] = "KEBRPEGUKRBEEKGSPLUEWEBEKWKBUEPPEPPKKO",    /* FM6: F1..F24, BRÜMA's 13, INIT VOICE */
     [ENGI_CZ] = "ORRRSSSSSUUUBBBBURWSWWWWUKKKKKKKKGGGGGPPPEEEEEDEESSULLLLFDDDEFFFF",   /* INIT TONE, Casio's 64 */
