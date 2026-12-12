@@ -15,6 +15,15 @@
 #define DLK_BP 2u
 #define DLK_GAP 441                              /* a clap's bursts: one every 10 ms */
 
+typedef struct {                                 /* BRÜMA's kit voice (drum_kits.c): modes, metal, the PCM hold */
+    float zr[6], zi[6];                          /* the modes: decaying phasors (their imaginary part sounds) */
+    float hz[6], d[6];                           /* each mode's Hz at rest (tuned), its decay a sample */
+    float gl, gk;                                /* the glide still above rest (x), its fall a block */
+    uint32_t mph[6], minc[6];                    /* the metal's squares */
+    uint32_t hph;                                /* PCM: the 25 kHz clock */
+    int32_t held, mhp, mss[2];                   /* PCM: the held sample; the metal's high-pass, band-pass */
+    drf_t mf;                                    /* the metal's band-pass */
+} bk_ch_t;
 typedef struct {
     uint32_t t;                                  /* samples since the hit */
     int32_t v;                                   /* its trigger level */
@@ -34,10 +43,13 @@ typedef struct {
     int32_t ns[2], ss[2];                        /* their states */
     int32_t nst;                                 /* the noise generator */
     uint8_t sound, rec, on, level;               /* the drum (DRUM_SOUND_NAME order), its recipe, LEVEL */
+    bk_ch_t bk;                                  /* BRÜMA's kits */
 } dlk_ch_t;
 struct dlk_part {                                /* (dlk_part_t: eng_drum.c) */
     dlk_ch_t ch[DV_NLANE];
     uint8_t ready, kit;                          /* the kit the lanes play: another kit's start from rest */
+    uint16_t rw;                                 /* BRÜMA's kits: the room's write position */
+    int16_t room[1024];                          /* .. its early reflections (23 ms) */
 };
 _Static_assert(((sizeof(dlk_part_t) + 3u) & ~3u) != ((sizeof(drum909_part_t) + 3u) & ~3u) &&
                ((sizeof(dlk_part_t) + 3u) & ~3u) != ((sizeof(dsk_part_t) + 3u) & ~3u) &&
@@ -150,8 +162,9 @@ static void dlk_hit(track_t *t, uint32_t note, uint32_t vel)
     c->left = (int32_t)drum_event_length;
     c->v = (int32_t)vel * DLK_HIT_V;
     /* the same drum still ringing (not fading) may be struck again as it rings; else it starts from rest */
-    if (K->kit != DK_FM ? cr_hit(c, cr_kit(K->kit), sound, tune, q, pc[1], c->on && !c->fade && c->sound == sound)
-                        : fmk_hit(c, sound, tune, q, pc[1])) {
+    if (K->kit >= DK_505 ? bk_hit(c, K->kit, sound, tune, q, pc[1])
+        : K->kit != DK_FM ? cr_hit(c, CR_SOUNDS, sound, tune, q, pc[1], c->on && !c->fade && c->sound == sound)
+                          : fmk_hit(c, sound, tune, q, pc[1])) {
         c->ease = c->last;                       /* the old drum's last sample eases out */
         c->g = -1;                               /* (at its level from the first sample) */
     }
@@ -189,7 +202,8 @@ static __attribute__((noinline)) void dlk_render(track_t *t, int32_t *out, uint3
             continue;
         for (i = 0; i < n; i++)
             x[i] = 0;
-        if (c->on && !(K->kit != DK_FM ? cr_run(c, cr_kit(K->kit), x, n) : fmk_run(c, x, n)))
+        if (c->on && !(K->kit >= DK_505 ? bk_run(c, K->kit, x, n)
+                       : K->kit != DK_FM ? cr_run(c, CR_SOUNDS, x, n) : fmk_run(c, x, n)))
             c->on = 0;
         c->t += n;
         if (c->on && c->left > 0 && (c->left -= (int32_t)n) <= 0 && !c->fade)
@@ -211,6 +225,8 @@ static __attribute__((noinline)) void dlk_render(track_t *t, int32_t *out, uint3
             c->fade = 0, c->on = 0;
         c->last = c->on || c->ease ? s : 0;
     }
+    if (K->kit >= DK_505)                        /* BRÜMA's played kits: their room */
+        bk_room(K, y, n);
     if (drv > 0) {                               /* DRV: x1..x4 into the soft clip, the level kept (Q12) */
         g = 4096 + drv * 3 * 4096 / 127;
         mk = (int32_t)((19661u << 15) / (uint32_t)softclip((19661 * g) >> 12));

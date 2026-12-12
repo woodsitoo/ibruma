@@ -26,9 +26,12 @@ What BRÜMA adds (SCL > CHORD, CHRD):
   chord view shows the sounding arp note as a spark on the creature's rim. On a MIDI Track (5..8) the arp goes out
   over USB MIDI, to play an instrument on a computer (`tests/bruma_arp_test.c`).
 - **Eight more drum kits** (DRUM > KIT 9..16, `drum_kits.c`): 505, 606, 707, FAIRFAX, INDIE, DEAD, CORVAIRE,
-  GARAGE. All synthesized on KIT CR78's recipe engine (networks, filtered noise, a clap's bursts, square pairs): no
-  samples. The boxes after mid-80s rhythm machines; the played kits warm/roomy (FAIRFAX), dark and woody (INDIE),
-  muffled (DEAD), vintage with a high snare (CORVAIRE), short and bright (GARAGE). In the library with the others.
+  GARAGE. All synthesized (no samples), each the way its original made sound: the 606 as its circuits (60/130 Hz
+  bridged-T kick, the six-square "metal" at 245..619 Hz for hats and cymbal); the 707 and 505 as their PCM chain
+  (an acoustic drum modelled, held at 25 kHz, cut to 8 bits, the 707's cymbals 6; hats and cymbals enveloped after
+  the DAC); the played kits by physical modelling (membrane modes with pitch glide, beater click, snare wires,
+  metal and noise cymbals) and a per-kit room of early reflections: FAIRFAX (60s kit, big live room), INDIE (dark,
+  mid room), DEAD (damped, dry), CORVAIRE (vintage, long toms), GARAGE (cheap kit, small hard room).
 - **CHORD 2 > HOLD** (SCL until CHORD 2; `P_CHOLD`, the old slot 45): as on MiniLab 3, the notes last played
   together keep sounding once let go, until new notes replace them (no stacking) or HOLD goes off. A held chord keeps
   the colour its chord keys gave it, whichever is let go first; the arp goes on over it; drum tracks ignore it. Saved
