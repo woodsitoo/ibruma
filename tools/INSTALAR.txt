@@ -1,0 +1,22 @@
+BRÜMA: instalar con los sonidos de fábrica
+==========================================
+
+M-Flasher solo escribe el programa. Los sonidos de fábrica (Soft Piano, la fuente, etc.)
+viven en otra zona de la memoria: si sale "Setup unfinished / Factory sounds missing",
+falta escribirla. Así se instala todo:
+
+1. Una sola vez, en la Terminal:
+     pip3 install mido python-rtmidi
+
+2. Conecta el FM-1 por USB, encendido normal (con BRÜMA ya instalado).
+
+3. En la Terminal, dentro de esta carpeta:
+     python3 fm1_install.py bruma.fwsc
+
+   Instala el programa por USB MIDI y después escribe bruma-res.bin (los sonidos).
+
+Solo los sonidos (si el programa ya está y solo sale el aviso):
+     python3 fm1_resources.py bruma-res.bin
+
+Antes: detén la reproducción y apaga el Bluetooth del FM-1.
+Tus sonidos propios no se borran.
