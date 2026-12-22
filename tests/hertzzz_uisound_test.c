@@ -20,7 +20,7 @@ int main(int argc, char **argv)
 {
     int bad = 0;
     int32_t a, b;
-    ui_power_on(); song.master_q12 = 2048; heard(200);
+    ui_power_on(); frame(); song.master_q12 = midi_master_physical_q12 = 2048; heard(200);
     if (argc > 1 && (wav = fopen(argv[1], "wb"))) wav_hdr(wav, 0);
     press(B_ENV); a = heard(300);
     turn(EN_K1, 1); b = heard(300);
