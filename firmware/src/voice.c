@@ -816,7 +816,7 @@ static __attribute__((noinline)) uint32_t track_render_audio(track_t *t, int32_t
     if(!live){
         /* FM6's block keeps ghost envelopes running; its post resets the DC
          * filter. LFO, bend and switch fades also continue on silent tracks. */
-        if(e->post)e->post(t,out,n,0);
+        if(HZ_SYNTHS && e->post)e->post(t,out,n,0);
         goto track_render_done;
     }
     if(!tune_cache.valid || tune_cache.cents!=song.g[G_TUNE])tune_cache_update();
@@ -891,7 +891,7 @@ static __attribute__((noinline)) uint32_t track_render_audio(track_t *t, int32_t
     engine_join();
     if (spread_on) fm6_join();
     if (spread_on && !audio_batch_active) spread_sum(out);
-    if (e->post && !audio_batch_active)
+    if (HZ_SYNTHS && e->post && !audio_batch_active)
         e->post(t, out, n, nr);
 track_render_done:
     if (fade) {

@@ -285,9 +285,9 @@ static __attribute__((noinline)) void mix_part(track_t *t,uint32_t n)
             if(spread_on)spread_sum(part_buf);
             const engine_t *e=ENGINES[t->engine];
 #if MELODEE_DUAL_CORE
-            if(!batch_posted[p] && e->post)e->post(t,part_buf,n,(uint32_t)rendered);
+            if(!batch_posted[p] && HZ_SYNTHS && e->post)e->post(t,part_buf,n,(uint32_t)rendered);
 #else
-            if(e->post)e->post(t,part_buf,n,(uint32_t)rendered);
+            if(HZ_SYNTHS && e->post)e->post(t,part_buf,n,(uint32_t)rendered);
 #endif
         }
     }else

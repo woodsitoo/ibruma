@@ -185,12 +185,19 @@ static const preset_t *eng_preset(const engine_t *e, uint32_t k)
     static uint8_t turn;
     if (e->presets)
         return &e->presets[k];
+#if !HZ_SYNTHS
+    (void)turn;
+    made[0].name = "-";                              /* (a retired engine: no sound of its own) */
+    (void)made_name;
+    return &made[0];
+#else
     turn ^= 1u;
     memset(&made[turn], 0, sizeof made[turn]);
     made_name[turn][0] = 0;
     made[turn].name = made_name[turn];
     e->preset_make(k, &made[turn], made_name[turn]);
     return &made[turn];
+#endif
 }
 
 /* the order the engines are shown in (PRESETS browsing and its ENG knob, the editor's list):
