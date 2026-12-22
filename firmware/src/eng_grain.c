@@ -15,8 +15,8 @@
  *   DROPS  water drops, each a ping that rises as it rings, over a trickle
  *   GLASS  a struck glass (C6): a free bar's inharmonic partials, struck twice
  *   WIND   noise through a band-pass that wanders, in gusts
- *   SEEDS  a kalimba tune (C5 E5 G5 A5 D6 G5 E5 C6): sine tines with their bright overtone and a click
- *   HALO   a Cmaj9 pad (C4 E4 G4 B4 D5), each note two detuned soft voices, swelling in
+ *   SEEDS  a kalimba's C over three octaves, a tine every 0.15 s: sine tines with their bright overtone and a click
+ *   HALO   a pad on C over four octaves (a key a note: no chord in it), each two detuned soft voices, swelling in
  * hertzzz's own, for close, sweet, slightly worn R&B and bedroom pop. A note on them starts with the attack as grown
  * (one long grain from the top), then goes on in grains round POS, so it sounds played and still holds:
  *   TINE   an electric piano (C4): a tine under a bar, warm, with its bark on the way in
@@ -140,10 +140,10 @@ static const float GB_AHH_A[16] = {0.20f, 0.24f, 0.36f, 0.30f, 0.12f, 0.05f, 0.0
 static const float GB_GLASS_R[4] = {1.0f, 2.756f, 5.404f, 8.933f};
 static const float GB_GLASS_A[4] = {0.42f, 0.22f, 0.11f, 0.05f};
 static const float GB_GLASS_D[4] = {0.99997f, 0.99993f, 0.99985f, 0.99970f};
-/* SEEDS: the tune, a note every 0.15 s */
-static const float GB_SEEDS_F[8] = {523.25f, 659.26f, 783.99f, 880.0f, 1174.66f, 783.99f, 659.26f, 1046.5f};
-/* HALO: Cmaj9 */
-static const float GB_HALO_F[5] = {261.63f, 329.63f, 392.0f, 493.88f, 587.33f};
+/* SEEDS: its tines, one every 0.15 s */
+static const float GB_SEEDS_F[8] = {523.25f, 1046.5f, 523.25f, 2093.0f, 1046.5f, 523.25f, 1046.5f, 523.25f};
+/* HALO: C, in octaves */
+static const float GB_HALO_F[5] = {261.63f, 130.81f, 523.25f, 262.41f, 1046.5f};
 
 /* TINE, NYLON: partials that ring down, level and decay a partial */
 static const float GB_NYL_A[8] = {0.62f, 0.34f, 0.17f, 0.11f, 0.05f, 0.035f, 0.02f, 0.012f};

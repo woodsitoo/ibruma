@@ -1399,6 +1399,14 @@ static void project_boot(void)
     }
     song.g[G_SLOT] = (int16_t)(project_free_slot() + 1u);
 }
+/* hertzzz: power-on is a plain MIDI keyboard, a key a note, whatever STRUM was left as (a device setting) or the BOOT
+ * project and the template hold: CHORD, STRUM and HOLD are the player's to turn on. (Recorded chords are notes: they
+ * play as they were; a project loaded by hand keeps its own) */
+static void keys_plain(void)
+{
+    for (uint32_t k = 0; k < NTRK; k++) trk[k].p[P_CHRD] = trk[k].p[P_CHOLD] = 0;
+    gtr_set[GS_ON] = 0;
+}
 #include "tracks.c"                               /* adding and removing tracks */
 #if MELODEE_FLASH && MELODEE_SLICE
 #include "slice_store.c"                          /* SLICE's MAN slices, kept in the user slots */

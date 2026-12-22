@@ -28,6 +28,8 @@ by Kerem Kilic (Ellic Studio) and Felucca by Leo Kuroshita (Hügelton Instrument
 
 What hertzzz adds (SCL > CHORD, CHRD):
 
+- **Power-on is a plain MIDI keyboard**: a key a note, inside and over MIDI, until CHORD or STRUM is turned on
+  (`keys_plain`: CHORD, STRUM and HOLD start OFF whatever the settings, the BOOT project or the template hold).
 - **KEYS**: F3..B3 choose the chord (F3 6, F#3 DIM, G3 m7, G#3 MIN, A3 M7, A#3 MAJ, B3 9; MIN + MAJ sus4,
   DIM + MAJ aug, all three black keys a power chord); C4 up plays any root. No chord key: the scale's own triad.
 - **SCALE**: every chord stays in the scale. The keys from C4 keep their notes; only those in the scale play and
@@ -78,7 +80,7 @@ What hertzzz adds (SCL > CHORD, CHRD):
   with the track, kept when a sound loads; in old files only a 1 reads as ON.
 - **GRAIN** (engine 8, after FM6; `eng_grain.c`): a granular engine in the botánica / petalcore spirit. No
   samples in flash: SRC picks a recipe (PETAL soft piano, AHH vowel, BIRDS, DROPS, GLASS, WIND, SEEDS kalimba,
-  HALO Cmaj9 pad) and the part synthesizes its 1.2 s source into its own RAM (~53 KB from the pool), 48 samples a
+  HALO a pad on C in octaves) and the part synthesizes its 1.2 s source into its own RAM (~53 KB from the pool), 48 samples a
   block (whole in ~0.4 s). Grains: Felucca's GRAIN core (Hann window, shared pool) with POS SIZE DENS PTCH SPRD RAND
   TONE, 4 voices (a chord), 24 grains a part. 12 presets (PETAL CLOUD, PETAL KEYS, BLOOM, AHH CHOIR, VOX CHOPS,
   BIRDSONG, RAINDROPS, GLASS DUST, WIND, SEED BOX, HALO PAD, FROZEN), in the library beside SOFT PIANO and the kits.

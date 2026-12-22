@@ -72,6 +72,8 @@ jobs:
           build/host/bruma_arp_test
           cc -O1 -w -Ibuild/gen -Ifirmware/src -o build/host/hertzzz_uisound_test tests/hertzzz_uisound_test.c -lm
           build/host/hertzzz_uisound_test
+          cc -O1 -w -Ibuild/gen -Ifirmware/src -o build/host/hertzzz_boot_test tests/hertzzz_boot_test.c -lm
+          build/host/hertzzz_boot_test
           cc -O1 -w -Ibuild/gen -Ifirmware/src -o build/host/bruma_library_test tests/bruma_library_test.c -lm
           build/host/bruma_library_test
           cc -O1 -w -Ibuild/gen -Ifirmware/src -o build/host/bruma_guide_test tests/bruma_guide_test.c -lm

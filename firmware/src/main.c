@@ -286,6 +286,7 @@ static void fm1_main(void)
     }
     glo_restore();                            /* CLK TUNE MIDI ROUT as last used, */
     project_boot();                           /* then the BOOT project or the template (theirs win, not CLK) */
+    keys_plain();                             /* a key a note, until CHORD or STRUM is turned on */
     if (boot_work.state != 2u)
         boot_progress(100);
     fm1_delay_ms(400);
