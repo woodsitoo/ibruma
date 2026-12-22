@@ -16,12 +16,13 @@ What hertzzz adds (SCL > CHORD, CHRD):
 - The suggested next chord's root keys shine brightest: press one to play it.
 - A chord key pressed or let go while a root is held changes the chord at once (only the differing notes).
 - **The molecule** (`mol.c`): the whole look. HOME: each track a disc in a chain, its name's underscore a bar carrying
-  its steps. A knob turned: the four knobs as discs, each as big as its value. CHORD: the chord's notes bonded to its
-  root and the chords it leads to, the strongest first; STRUM: the pattern's strokes as a chain beside the neck. Those
+  its steps. A knob turned: the four knobs as discs, each as big as its value. CHORD: the asterisk, an arm a note, and
+  the chords it leads to, the strongest first; STRUM: the pattern's strokes as a chain beside the neck. Those
   two show their settings while a knob turns, and the molecule when left alone.
 - **The asterisk** (`mol.c` mol_asterisk): hertzzz's character, its own face always, alive: it blinks, looks about, jumps
   and sings on each strike; a power chord makes it squint (> <), and it sleeps (zzz) after twelve quiet seconds. In CHORD
-  it is the chord's root; small, it listens in HOME's band; it stands by the neck in STRUM without a pattern.
+  it loses its face and becomes the chord: an arm a note (the root up, then third, fifth, seventh, extension), an arp
+  lighting them one by one; its face comes back when it is left alone. Small, it listens in HOME's band; it stands by the neck in STRUM without a pattern.
 - **Emotion icons** (`mol_icon`): beside the chord's name, and on the chords it leads to: sun joy, drop melancholy, bolt
   tension, crescent mystery, arrow a pull onward, heart tenderness, ring open, square power (SCL > LIST explains them).
 - **17 colourways** (`tools/gen_ui_palettes.py`): HERTZZZ (lime, black, white: the default), INVERTIDA, and fifteen more.
