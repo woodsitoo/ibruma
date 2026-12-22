@@ -163,16 +163,21 @@ static int32_t menu_text(const char *s, int32_t y, uint16_t col, int draw)
     return y;
 }
 
+#include "boot_by.h"
 static int32_t menu_document(int32_t y, int draw)
 {
     uint32_t i;
     if (draw) {                                       /* (docs/design: mock/r6_pages About, the large type) */
-        cv_text(6, y + 2, TY_HR, "BR\xDCMA", T_THEME);
+        cv_text(6, y + 2, TY_HR, "hertzzz*", T_THEME);
         cv_text(6, y + 60, TY_TX, MELODEE_VERSION, T_TEXT);
         cv_text(6, y + 86, TY_LB, __DATE__, T_MID);
         draw_about_qr(158, y + 66);
+        for (i = 0; i < BOOT_BY_W * BOOT_BY_H; i++) {  /* by bruma, its logo beside it */
+            uint32_t a = (boot_by[i >> 1] >> ((i & 1u) ? 0 : 4)) & 15u;
+            if (a) cv_rect(6 + (int32_t)(i % BOOT_BY_W), y + 110 + (int32_t)(i / BOOT_BY_W), 1, 1, ux_mix(T_BG, T_TEXT, (int32_t)a * 100 / 15));
+        }
     }
-    y = menu_text("Chord synthesizer by Bruma", y + 146, T_SEC, draw);
+    y = menu_text("hertzzz*: a chord synthesizer", y + 152, T_SEC, draw);
     y = menu_text("Based on Melodee \xA9 2026 Kerem Kilic, Ellic Studio", y + 6, T_TEXT, draw);
     y = menu_text("and Felucca by Leo Kuroshita, H\xFCgelton Instruments", y, T_TEXT, draw);
     y = menu_text("GPL-3.0-only", y, T_TEXT, draw);

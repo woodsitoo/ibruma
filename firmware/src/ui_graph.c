@@ -397,7 +397,8 @@ static void graph_scale(const track_t *t, uint16_t c)
  * root's ACCENT, the others RAISE. OFF or a kit: what to do instead */
 static void panel_note(const char *a, const char *b, const char *c);
 #include "bruma_view.c"                               /* BRÜMA: CHRD KEYS / SCALE's living view */
-#include "guitar_view.c"                              /* BRÜMA: SCL > STRUM's neck */
+#include "guitar_view.c"                              /* SCL > STRUM's neck */
+#include "mol.c"                                      /* hertzzz's look: the molecule */
 static void graph_chord(const track_t *t, uint16_t c)
 {
     static const uint8_t BLACK[12] = {0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0};
@@ -411,8 +412,8 @@ static void graph_chord(const track_t *t, uint16_t c)
         graph_gtr(t);
         return;
     }
-    if (chord_keys_on(t)) {                             /* KEYS / SCALE: BRÜMA's creature, no words */
-        graph_bruma(t);
+    if (chord_keys_on(t)) {                             /* KEYS / SCALE: the chord's molecule */
+        mol_chord(t, graph_h, T_SURF);
         return;
     }
     if (!t->p[P_CHRD]) {
@@ -789,7 +790,7 @@ static uint32_t graph_sig(int play)
     }
     if (pg->graph == GR_CHORD) {                     /* the last chord played */
         if (gt_on(t) || pg->id[0] == G_GTR) h ^= ui.frame / 2u + gt.gen * 2654435761u + (uint32_t)gtr_pack() * 40503u;
-        if (chord_keys_on(t)) h ^= ui.frame / 2u;     /* (BRÜMA's view lives: every other frame) */
+        if (chord_keys_on(t)) { mol_face = mol_face_now(t); h ^= t->arp_note * 40503u + mol_face_sig(&mol_face) * 2246822519u; }
         h = (h ^ (chord_last[song.sel].root + 131u * chord_last[song.sel].mask)) * 16777619u;
         for (i = 0; i < CHORD_MAX; i++)
             h = (h ^ chord_last[song.sel].note[i]) * 16777619u;

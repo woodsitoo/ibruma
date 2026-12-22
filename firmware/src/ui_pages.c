@@ -256,7 +256,7 @@ static void pv_sound(void)
         return;
     uint32_t all = cur_page()->fam == FAM_FX && cur_page()->scope == SC_GLOBAL;   /* a shared FX slot: every track's */
     if (all) nm[0] = 0;
-    else sound_name(TSEL, nm);
+    else { char up[20]; sound_name(TSEL, up); mol_low(nm, up, sizeof nm); }
     sig = str_hash(str_hash(song.sel * 7u + ux.gen * 977u + ux.pal * 31u + all * 4099u, en), nm);
     if (!ui.force && sig == pv.sound)
         return;
@@ -844,7 +844,7 @@ static void pv_strip(uint32_t k)
     m = mute ? 0 : meter_px(pk);
     if (m < pvm.meter[k] - 1)
         m = pvm.meter[k] - 1;                           /* (falls ~2 dB a frame) */
-    sound_name(t, nm);
+    { char up[20]; sound_name(t, up); mol_low(nm, up, sizeof nm); }
     sig = str_hash(1u + sel * 2u + mute * 4u + arm * 8u + hot * 16u, nm) + lvl * 7919u +
           (uint32_t)(pan + 128) * 104729u + (uint32_t)h * 31u + ux.gen * 977u + ux.pal * 31u;
     if (!ui.force && sig == pvm.strip[k]) {
@@ -913,6 +913,10 @@ static void pv_draw(void)
 {
     uint32_t kind = pv_kind(), sig;
     int32_t px;
+    if (cur_page()->graph == GR_CHORD && mol_view()) {  /* (the chord's molecule, whole, until a knob turns) */
+        draw_head();
+        return;
+    }
     if (kind == PV_NOTES) {
         if (ui.force) {
             lcd_fill(0, H_HEAD, 240, 240 - H_HEAD, T_BG);

@@ -171,9 +171,8 @@ static void head_chip_text(char *b)
             b[str_len(b) - 2] = (char)('1' + ui.ptc_to % NTRK);
         pat_num(b + str_len(b), ui.ptc_dst);
     } else if (ui.home) {                               /* Stage: the engine (a kit: its name, "909 KIT") */
-        if (browse_pending()) { uint32_t kk, s = browse_shown(&kk); e = src_engine(s, kk); }
-        if (ENGINES[eng_idx(e)] == &ENG_DRUM && !browse_pending()) sound_name(TSEL, b);
-        else str_cpy(b, ENGINES[eng_idx(e)]->name, 16);
+        if (browse_pending()) { uint32_t kk, s = browse_shown(&kk); str_cpy(b, ENGINES[eng_idx(src_engine(s, kk))]->name, 16); }
+        else str_cpy(b, "hertzzz*", 16);
     } else if (sec_map_on()) {                          /* the map: the engine */
         str_cpy(b, ENGINES[e]->name, 16);
     } else if (pg->graph == GR_ROLL && grid_on()) {     /* the drum grid */
@@ -277,7 +276,9 @@ static void draw_head(void)
     uint32_t sig, moved = 0;
     int16_t bpm = song.g[G_BPM];                        /* (read once: what is noted is what is drawn) */
     int32_t octave = input_octave(TSEL);
-    head_chip_text(chip);
+    head_chip_text(b);
+    if (ui.home || text_w(TY_TX, b) > 110) mol_low(chip, b, sizeof chip);
+    else { str_cpy(chip, "__", 3); mol_low(chip + 2, b, sizeof chip - 2u); }
     sig = (uint32_t)seq_erase_active(TSEL) * 8191u + (uint32_t)song.playing * 3u + song.rec * 5u + song.rec_wait * 65537u + (uint32_t)(octave + 8) * 11u +
           song.sel * 13131u + (msg ? str_hash(7u, head_msg()) : str_hash(5u, chip)) +
           (ui.bpm_t != 0) * 31u + low * 7777u + (chain.running ? (chain.row + 1u) * 104729u : 0u) + ux.gen * 977u +
@@ -352,9 +353,9 @@ static void draw_head(void)
         }
         if (hw && x + 6 + cw + (low ? 22 : 0) + hw > 236) {
             /* Compact names retain the distinction from the original PHASER/CHORUS effects. */
-            if (!memcmp(chip, "PEDAL ", 6)) {
+            if (!memcmp(chip, "pedal ", 6)) {
                 str_cpy(b, chip + 6, sizeof b);
-                str_cpy(chip, "P. ", sizeof chip);
+                str_cpy(chip, "p. ", sizeof chip);
                 str_cpy(chip + 3, b, sizeof chip - 3);
                 cw = text_w(cf, chip) + 4;
             }
@@ -561,7 +562,8 @@ static void draw_column(uint32_t c, const char *label0, const char *val0, const 
         int32_t vw = text_w(vf, val) + uw, vx = COL_W / 2 - (vw < room ? vw : room) / 2;
         (void)icon;                                     /* (the design draws no card icons) */
         if (!strip && label[0]) {
-            const char *ls = cell_label(label, COL_W - 2);
+            char ls[12];
+            mol_low(ls, cell_label(label, COL_W - 2), sizeof ls);
             cv_text_fit(COL_W / 2 - (text_w(lf, ls) < COL_W - 2 ? text_w(lf, ls) : COL_W - 2) / 2, 3, lf, ls, lc,
                         cbg, COL_W - 2);
         }

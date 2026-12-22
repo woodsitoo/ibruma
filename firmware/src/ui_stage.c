@@ -25,6 +25,7 @@
 #define ST_PMIN 5                                       /* the steps' smallest dot pitch (px) */
 #define ST_PMAX 12                                      /* .. and the largest */
 
+static uint32_t stage_hit(uint32_t lane);
 static int32_t st_row_h(void)
 {
     int32_t n = (int32_t)stage_rows();
@@ -59,6 +60,7 @@ static struct {
 } stage;
 
 static void view_reset(void);                           /* ui_view.c */
+static uint32_t stage_hit(uint32_t lane) { return stage.hit_t[lane % NLANE]; }
 static void stage_knob_touch(void) { stage.knob_ms = fm1_ms | 1u; }   /* (ui_input.c: a knob on Stage) */
 static int stage_knobs_out(void) { return stage.knob_ms && fm1_ms - (stage.knob_ms & ~1u) < ST_KNOB_MS; }
 
@@ -116,7 +118,7 @@ static void stage_wave(uint16_t c, int32_t top, int32_t h)
     }
     for (i = 2; i < SCOPE_N - 240u; i++)
         if (snap[i - 1] < 0 && snap[i] >= 0) { trig = i; break; }
-    for (x = 0; x < 224; x++) {
+    for (x = 0; x < (h < ST_BAND_H ? 194 : 224); x++) {
         uint32_t k = trig + (uint32_t)x;
         int32_t v = ((int32_t)snap[k - 1u] + 2 * snap[k] + snap[k + 1u]) / 4;
         int32_t y = cy - v * (h / 2 - 4) * 16 / peak;
@@ -178,7 +180,7 @@ static void stage_hits(void)
     const aafont_t *lf = TY_LB;
     cv_over = 0;
     for (l = 0; l < NLANE; l++) {
-        int32_t xc = 4 + 29 * (int32_t)l + 14;
+        int32_t xc = 2 + 25 * (int32_t)l + 12;
         int lit = stage.hit_t[l] != 0u;
         cv_text_c(xc, ty_y(ST_BAND_H / 2 - 2, lf), lf, drum_lane_abbr(TSEL, l), lit ? T_THEME : T_DIM, T_BG);
         if (lit)
@@ -278,11 +280,15 @@ static void stage_band(void)
     cv_over = 1;                                        /* (blended over what is there) */
     if (drum)
         stage_hits();
-    else if (!stage_notes(228, ST_BAND_H / 2)) {        /* nothing played yet: the waveform alone */
+    else if (!stage_notes(200, ST_BAND_H / 2)) {        /* nothing played yet: the waveform alone */
         cv_over = 0;
         stage_wave(ux_mix(T_BG, T_THEME, 45), 1, ST_BAND_H - 2);
     }
     cv_over = 0;
+    {   /* the asterisk, listening */
+        mol_face_t f = mol_face_now(TSEL);
+        mol_asterisk(222, 16, 14, mol_col(song.sel), T_BG, &f);
+    }
     (void)held;
     cv_blit(0, ST_BAND_Y);
 }
@@ -441,30 +447,63 @@ static void stage_rec_paint(int32_t ox, int32_t oy, int32_t w, int32_t h, int32_
     }
 }
 
+/* the row's discs: this track's over its neighbours' (a big one reaches into their rows) and the bonds between; row k's
+ * canvas (h + 2 rows a row) */
+static void stage_discs(uint32_t k, int32_t h)
+{
+    int32_t j, base = (int32_t)trk_group(), end = base + (int32_t)stage_rows();
+    static const int8_t ORD[3] = {-1, 1, 0};
+    mol_trk_t me = mol_track_at(k, h, k == song.sel);
+    uint32_t i;
+    for (i = 0; i < 2u; i++) {
+        j = (int32_t)k + ORD[i];
+        if (j >= base && j < end) {
+            mol_trk_t m = mol_track_at((uint32_t)j, h, (uint32_t)j == song.sel);
+            mol_bar(me.x, me.y, m.x, m.y + ORD[i] * (h + 2), 6 * 16, mol_gy());
+        }
+    }
+    for (i = 0; i < 4u; i++) {                          /* (the selected one last: it lies over the others) */
+        uint32_t lv;
+        mol_trk_t m;
+        int32_t o = i < 3u ? ORD[i] : (int32_t)song.sel - (int32_t)k, y;
+        j = (int32_t)k + o;
+        if (j < base || j >= end || (i == 3u && (o < -1 || o > 1)))
+            continue;
+        m = mol_track_at((uint32_t)j, h, (uint32_t)j == song.sel);
+        y = m.y + o * (h + 2);
+        if (j >= (int32_t)trk_n()) {                    /* a place not in use */
+            mol_disc(m.x, y, m.r - 3, T_DIM);
+            mol_disc(m.x, y, m.r - 5, T_BG);
+            continue;
+        }
+        if ((lv = stage_rec_lv((uint32_t)j)) != 0u) {   /* armed: a red ring, breathing or on the beat */
+            mol_disc(m.x, y, m.r + 4, T_BG);
+            mol_disc(m.x, y, m.r + 3, ux_mix(T_BG, T_REC, 28 + (int32_t)lv * 9));
+        }
+        if (trk[j].p[P_MUTE])
+            mol_target(m.x, y, m.r, T_DIM, T_BG, T_BG);
+        else
+            mol_tgt(m.x, y, m.r, (uint32_t)j);
+        if (lv) mol_disc(m.x, y, m.r * 48 / 100, T_REC);
+    }
+}
 static void stage_row(uint32_t k)
 {
-    static const char *const AM[18] = {"ARP", "ARP UP", "ARP DOWN", "ARP UP-DOWN", "ARP RANDOM", "ARP ORDER", "REPEAT",
-                                       "ALBERTI", "WALTZ", "BROKEN", "CASCADE", "GALLOP", "SKIP", "LADDER", "DRIVE",
-                                       "SYNCOPATE", "BALLAD", "HARP"};
+    static const char *const AM[18] = {"arp", "arp up", "arp down", "arp up-down", "arp random", "arp order", "repeat",
+                                       "alberti", "waltz", "broken", "cascade", "gallop", "skip", "ladder", "drive",
+                                       "syncopate", "ballad", "harp"};
     const track_t *t = &trk[k];
-    uint32_t sel = k == song.sel, mute = t->p[P_MUTE] != 0u, arm = (song.rec >> k) & 1u, len = (uint32_t)t->p[P_SLEN];
-    uint32_t lv = stage_rec_lv(k);
+    uint32_t sel = k == song.sel, mute = t->p[P_MUTE] != 0u, len = (uint32_t)t->p[P_SLEN], i;
     uint32_t ph = song.playing && t->seq_idx < len ? t->seq_idx : 0xFFFFu, nb = st_bars(t);
-    uint32_t next = t->pattern_next < NPAT ? t->pattern_next + 1u : 0u, sig, src, kk, cat, g;
+    uint32_t next = t->pattern_next < NPAT ? t->pattern_next + 1u : 0u, sig, src, kk, cat;
     uint32_t n = stage_rows(), wide = n == 1u, idle = wide && stage_seq_idle(k);
     int pending = sel && browse_pending();
-    int32_t h = st_row_h(), y = st_row_y(k % NPART), top, cs = h >= 80 ? 34 : 26, tx = 6 + cs + 10, room = BOX_W - 6 - tx;
-    st_lay_t lay = {4, 4, 1, 1, ST_PMIN, 0, 0};
-    int32_t steps_row = h >= 80, showrole = 1;          /* (one, two tracks: the role under the name; three, four: beside it,
-                                                         * at the right) */
-    uint16_t tc = mute ? T_DIM : T_TRK(k), bg = ux_mix(T_BG, tc, sel ? 24 : 11);   /* (the track's tint) */
-    const aafont_t *lf = TY_LB, *nf = h >= 80 ? TY_VL : TY_TX;
-    char nm[24], line[48], more[48], ml[TL_MAX][32], d[3] = {(char)('1' + k), 0, 0}, role[16];
-    char pt[4] = {'P', 0, 0, 0}, pn[4] = {'P', 0, 0, 0};
-    pat_num(pt + 1, t->pattern);
-    if (next) pat_num(pn + 1, next - 1u);
-    uint32_t nx = 0, i;
-    int32_t pw = text_w(lf, pt) + 8, pills = idle ? 0 : pw + (next ? pw + 4 : 0);   /* (the pattern, the next one) */
+    int32_t h = st_row_h(), y = st_row_y(k % NPART), H = k + 1u < trk_group() + n ? h + 2 : h, room, xr = 234, by;
+    mol_trk_t m = mol_track_at(k, h, sel);
+    const aafont_t *lf = TY_LB, *nf;
+    char nm[24], low[24], line[64], pt[24], role[12];
+    if (stage.out)                                      /* (the knobs over the rows: nothing to draw) */
+        return;
     if (pending) {                                      /* browsing: the sound the list shows, not yet loaded */
         char tag[6];
         src = browse_shown(&kk);
@@ -475,132 +514,86 @@ static void stage_row(uint32_t k)
         if (!nm[0]) str_cpy(nm, ENGINES[eng_idx(t->eng_req)]->name, sizeof nm);
         stage_entry(k, &src, &kk);
     }
+    mol_low(low, nm, sizeof low);
     cat = entry_cat(src, kk) % CAT_N;
-    {   /* the role (NEW SONG's words: DRUMS, CHORDS; none, OTHER: the track), then what plays */
-        char tn[3] = {'T', (char)('1' + k), 0};
-        str_cpy(line, cat == CAT_DRUM ? "DRUMS" : cat == CAT_KEYS ? "CHORDS" : cat && cat != CAT_OTHER ? CAT_NAME[cat] : tn,
-                sizeof line);
+    mol_low(role, cat == CAT_DRUM ? "DRUMS" : cat == CAT_KEYS ? "CHORDS" : cat && cat != CAT_OTHER ? CAT_NAME[cat] : "", sizeof role);
+    line[0] = 0;
+    if (h >= 80) {                                      /* one, two tracks: its role and what plays besides */
+        str_cpy(line, role, sizeof line);
+        if (t->p[P_CHRD]) {
+            char c[10];
+            mol_low(c, N_CHRD[clamp(t->p[P_CHRD], 0, (int32_t)NELEM(N_CHRD) - 1)], sizeof c);
+            if (line[0]) str_cpy(line + str_len(line), "  ", 3);
+            str_cpy(line + str_len(line), c, 10);
+        }
+        if (t->p[P_AMODE]) {
+            if (line[0]) str_cpy(line + str_len(line), "  ", 3);
+            str_cpy(line + str_len(line), AM[clamp(t->p[P_AMODE], 0, 17)], 12);
+        }
+        if (t->p[P_AHOLD] || t->p[P_CHOLD]) str_cpy(line + str_len(line), "  hold", 8);
     }
-    sig = str_hash(str_hash(1u + sel * 2u + mute * 4u + arm * 8u + (uint32_t)pending * 16u + stage.out * 32u, nm), line) +
-          next * 131u + t->pattern * 7919u + len * 13u + ux.gen * 977u + ux.pal * 31u + n * 7u + (uint32_t)h * 211u + idle * 3u +
-          lv * 50021u;
-    if (wide)
-        sig += (uint32_t)t->p[P_AMODE] * 3001u + (uint32_t)(t->p[P_AHOLD] + 2 * t->p[P_CHOLD]) * 37u + (uint32_t)t->p[P_CHRD] * 641u +
-               (uint32_t)t->p[P_QUANT] * 1291u + (uint32_t)t->p[P_ROOT] * 17u + (uint32_t)t->p[P_SCALE] * 4099u;
-    g = steps_hash(t) + len * 613u + ph * 104729u;
-    char l1[24], l2[24];
-    l1[0] = l2[0] = 0;
-    if (!wide && nf == TY_VL && (text_w(nf, nm) > BOX_W - 6 - tx || nb > 2u))
-        nf = TY_TX;                                     /* (two tracks: a long name, or many bars: 20 px, not 28) */
-    for (i = 0; line[i] && line[i] != ' ' && i + 1u < sizeof role; i++)
-        role[i] = line[i];
-    role[i] = 0;
-    if (!steps_row) {                                   /* (three, four tracks: the name, the role and the pattern at the
-                                                         * right of its line (the role where the name leaves room), the
-                                                         * steps across under them) */
-        room = BOX_W - 6 - tx - 8 - pills - text_w(lf, role) - 8;
-        if (text_w(TY_TX, nm) > room)
-            showrole = 0, room = BOX_W - 6 - tx - 6 - pills;
-        nf = ty_fit(TY_TX, nm, room);
-        lay = st_layout(nb, BOX_W - 6 - tx, h - 6 - TY_TX->cap - 5);
-    }
-    if (wide) {                                         /* one track: the sound as large as it fits, on two lines if need be */
-        int32_t room = BOX_W - tx - 8;
-        if (text_w(TY_HR, nm) <= room && text_has(TY_HR, nm)) {
-            nf = TY_HR;
-        } else if (text_w(TY_VL, nm) > room) {
-            stage_two_lines(nm, l1, l2, room, TY_VL);
-            if (l2[0] && text_w(TY_VL, l1) <= room)
-                str_cpy(nm, l1, sizeof nm);
-            else
-                l2[0] = 0;
+    pt[0] = 0;
+    if (mute)
+        str_cpy(pt, "mute", sizeof pt);
+    else if (!idle) {                                   /* the pattern, the one waiting, the bar of a long one */
+        str_cpy(pt, "p", 2);
+        pat_num(pt + 1, t->pattern);
+        if (next) {
+            str_cpy(pt + str_len(pt), ">", 2);
+            pat_num(pt + str_len(pt), next - 1u);
+        } else if (nb > 1u) {
+            str_cpy(pt + str_len(pt), "  ", 3);
+            fmt_int(pt + str_len(pt), (int32_t)(ph < len ? ph / 16u + 1u : 1u));
+            str_cpy(pt + str_len(pt), "/", 2);
+            fmt_int(pt + str_len(pt), (int32_t)nb);
         }
     }
-    more[0] = 0;
-    if (wide) {                                         /* one track: what plays besides, on lines of its own */
-        if (t->p[P_AMODE]) { str_cpy(more + str_len(more), "  ", 3); str_cpy(more + str_len(more), AM[clamp(t->p[P_AMODE], 0, 17)], 12); }
-        if (t->p[P_AHOLD] || t->p[P_CHOLD]) str_cpy(more + str_len(more), "  HOLD", 8);
-        if (t->p[P_CHRD]) { str_cpy(more + str_len(more), "  ", 3); str_cpy(more + str_len(more), N_CHRD[clamp(t->p[P_CHRD], 0, (int32_t)NELEM(N_CHRD) - 1)], 8); }
-        if (more[0])
-            nx = text_lines(more + 2, ml, 2u, BOX_W - 6 - tx, lf);
-    }
-    /* the block, centred by its capitals: the name (its first capital to its last baseline), 6 px, the role's pills (16),
-     * what plays besides (18 a line), then (one, two tracks) 6 px and the steps, a line a bar, sp apart */
-    int32_t ncap = nf->cap + (l2[0] ? nf->h - 4 : 0), blk = ncap + 6 + 16 + 18 * (int32_t)nx, hs = 0;
-    if (steps_row && !idle) {                           /* (one, two tracks: under the words, across) */
-        lay = st_layout(nb, BOX_W - 6 - tx, h - 12 - blk - 6);
-        hs = lay.h;
-        blk += 6 + hs;
-    }
-    if (!steps_row)                                     /* (the name's line, 5 px or more, the steps) */
-        blk = TY_TX->cap + (lay.h > h - 6 - TY_TX->cap - 7 ? 5 : 7) + lay.h;
-    int32_t T = (h - blk) / 2, by = T - (nf->asc - nf->cap), pcy = T + ncap + 6 + 8, sy = pcy + 8 + 18 * (int32_t)nx + 6;
-    int32_t ny = steps_row && !idle ? (6 + hs) / 2 : 0;   /* (the numeral: on the words' middle) */
-    if (!steps_row) {
-        pcy = T + TY_TX->cap / 2;                       /* (the name's line: its capitals' middle) */
-        by = ty_y(pcy, nf);
-        sy = T + blk - lay.h;
-    }
-    if (stage.out)                                      /* (the knobs and their picture over the rows: nothing to draw) */
+    sig = str_hash(str_hash(str_hash(1u + sel * 2u + (uint32_t)pending * 16u + idle * 32u, low), line), pt) + len * 13u +
+          ux.gen * 977u + ux.pal * 31u + n * 7u + (uint32_t)h * 211u + song.sel * 40503u + steps_hash(t) + ph * 104729u;
+    for (i = trk_group(); i < trk_group() + n && i < NTRK; i++)
+        sig = sig * 33u + stage_rec_lv(i) + (i < trk_n() ? (uint32_t)(trk[i].p[P_MUTE] != 0) * 64u : 128u);
+    if (!ui.force && sig == stage.col[k])
         return;
-    if (!ui.force && sig == stage.col[k]) {
-        if (g != stage.grid[k] && !idle) {              /* the steps or the playhead: the steps only */
-            stage.grid[k] = g;
-            for (uint32_t band = 0; band < (uint32_t)((uint32_t)lay.h); band += CV_MAX / ((uint32_t)lay.w)) {
-                cv_begin_band((uint32_t)lay.w,(uint32_t)lay.h,bg,band);
-                stage_rec_paint(tx, sy, BOX_W, h, 8, lv);   /* (the border where they reach it) */
-                stage_steps(t, ph, tc, bg, 0, 0, &lay);
-                cv_blit_band((uint32_t)(BOX_X + tx), (uint32_t)(y + sy));
-            }
-        }
-        return;
-    }
     stage.col[k] = sig;
-    stage.grid[k] = g;
-    for (top = 0; top < h; top += (int32_t)(CV_LOGICAL_MAX / BOX_W)) {   /* (a tall row: in slices) */
-        int32_t sh = h - top < (int32_t)(CV_LOGICAL_MAX / BOX_W) ? h - top : (int32_t)(CV_LOGICAL_MAX / BOX_W);
-        for (uint32_t band = 0; band < (uint32_t)(sh); band += CV_MAX / (BOX_W)) {
-            cv_begin_band(BOX_W,sh,T_BG,band);
-            cv_oy = -top;
-            if (sel) {                                      /* (the selected: outlined in its colour) */
-                cv_rrect(0, 0, BOX_W, h, 8, tc, T_BG);
-                cv_rrect(2, 2, BOX_W - 4, h - 4, 6, bg, tc);
-            } else {
-                cv_rrect(0, 0, BOX_W, h, 8, bg, T_BG);
-            }
-            stage_rec_paint(0, 0, BOX_W, h, 8, lv);         /* armed: the red border */
-            cv_rrect(6, h / 2 - cs / 2 - ny, cs, cs, 7, tc, bg);   /* the numeral */
-            cv_text_c(6 + cs / 2, ty_y(h / 2 - ny, cs > 30 ? TY_VL : TY_TX), cs > 30 ? TY_VL : TY_TX, d, T_INK, tc);
-            if (arm)                                        /* armed: a REC dot on its corner */
-                cv_disc(6 + cs - 2, h / 2 - cs / 2 - ny + 2, 9, T_REC, 0);
-            cv_free_text(tx, by, nf, nm, pending ? T_ACCENT : mute ? T_DIM : T_TEXT, bg, room);
-            if (l2[0])
-                cv_free_text(tx, by + nf->h - 4, nf, l2, pending ? T_ACCENT : mute ? T_DIM : T_TEXT, bg, BOX_W - 6 - tx);
-            {   /* the role, then the pattern (a pill in the track's colour), the next one waiting for the bar dashed */
-                int32_t lx = steps_row ? tx : BOX_W - 6 - pills - (showrole ? text_w(lf, role) + 8 : 0), cy = pcy,
-                        ly = ty_y(cy, lf), re = BOX_W - 6;
-                if (showrole)
-                    lx = cv_text_on(lx, ly, lf, role, tc, bg) + 8;
-                if (!idle) {
-                    cv_rrect(lx, cy - 8, pw, 16, 4, tc, bg);
-                    cv_text_on(lx + 4, ly, lf, pt, T_INK, tc);
-                    lx += pw + 4;
-                    if (next) {
-                        cv_dashed(lx, cy - 8, pw, 16, 4, tc);
-                        cv_text_on(lx + 4, ly, lf, pn, tc, bg);
-                        lx += pw + 4;
-                    }
-                }
-                for (i = 0; i < nx; i++)                    /* (one track: what plays besides) */
-                    cv_free_text(tx, ty_y(cy + 18 * (int32_t)(i + 1u), lf), lf, ml[i], tc, bg, re - tx);
-                (void)lx;
-            }
-            if (!idle) {
-                stage_steps(t, ph, tc, bg, tx, sy, &lay);
-            }
-            cv_oy = 0;
-            cv_blit_band(BOX_X, (uint32_t)(y + top));
+    room = xr - m.tx - (pt[0] && !wide ? text_w(lf, pt) + 8 : 0);
+    nf = wide && text_w(TY_HR, low) <= room && text_has(TY_HR, low) ? TY_HR : sel || h >= 80 ? TY_VL : TY_TX;
+    if (text_w(nf, low) > room) nf = text_w(TY_TX, low) <= room ? TY_TX : TY_LB;
+    by = m.bar - (nf == TY_HR ? 14 : 9) - nf->asc;
+    for (uint32_t band = 0; band < (uint32_t)H; band += CV_MAX / 240u) {
+        cv_begin_band(240, (uint32_t)H, T_BG, band);
+        cv_bg = T_BG;
+        mol_steps(t, &m, ph, mute ? T_DIM : mol_col(k), 0);
+        stage_discs(k, h);
+        cv_over = 1;
+        cv_free_text(m.tx, by, nf, low, mute ? T_DIM : pending ? T_MID : T_TEXT, T_BG, room);
+        if (pt[0])
+            cv_text_r(xr, wide ? m.bar + 12 : m.bar - 9 - lf->asc, lf, pt, next ? T_TEXT : T_MID, T_BG);
+        if (line[0]) {
+            char ml[TL_MAX][32];
+            uint32_t nl = text_lines(line, ml, wide ? 3u : 1u, xr - m.tx - (wide ? 50 : 0), lf);
+            for (i = 0; i < nl; i++)
+                cv_free_text(m.tx, m.bar + 12 + 19 * (int32_t)i, lf, ml[i], T_MID, T_BG, xr - m.tx);
         }
+        cv_over = 0;
+        cv_blit_band(0, (uint32_t)y);
+    }
+}
+/* a place not in use (UNUSED TRACKS SHOW): an empty ring in the chain, "+ track" */
+static void stage_add(uint32_t k)
+{
+    int32_t h = st_row_h(), y = st_row_y(k % NPART), H = k + 1u < trk_group() + stage_rows() ? h + 2 : h;
+    mol_trk_t m = mol_track_at(k, h, 0);
+    uint32_t sig = 0xADDu + (uint32_t)h * 211u + ux.gen * 977u + ux.pal * 31u + song.sel * 40503u, i;
+    if (stage.out) return;
+    for (i = trk_group(); i < trk_n() && i < trk_group() + stage_rows(); i++)
+        sig = sig * 33u + stage_rec_lv(i) + (uint32_t)(trk[i].p[P_MUTE] != 0) * 64u;
+    if (!ui.force && sig == stage.col[k]) return;
+    stage.col[k] = sig;
+    for (uint32_t band = 0; band < (uint32_t)H; band += CV_MAX / 240u) {
+        cv_begin_band(240, (uint32_t)H, T_BG, band);
+        stage_discs(k, h);
+        cv_text_on(m.tx, m.bar - 9 - TY_TX->asc, TY_TX, "+ track", T_DIM, T_BG);
+        cv_blit_band(0, (uint32_t)y);
     }
 }
 
@@ -631,42 +624,60 @@ static void stage_free(uint32_t k, uint32_t *drawn)
     }
 }
 
-/* the knobs: out while one turns (and ST_KNOB_MS after), dropping in over ST_DROP frames (each its cells' bottom rows,
- * more each frame); their picture under them; gone at once, the rows whole again */
+/* the knobs: out while one turns (and ST_KNOB_MS after), the molecule of four (mol.c) over the rows; HOME's second page
+ * keeps the pages' strip */
+static void stage_knob_mol(void)
+{
+    static uint32_t drawn;
+    const page_t *sp = stage_page();
+    mol_knobs_t q;
+    uint32_t c, sig = ux.pal * 31u + ux.gen * 977u + (ui.hot_col & 3u) * 7u;
+    memset(&q, 0, sizeof q);
+    for (c = 0; c < 4u; c++) {
+        int16_t *vp;
+        const char *unit = "";
+        const param_desc_t *d = page_desc(sp, c, &vp);
+        q.label[c] = "";
+        if (!d || !vp || !d->label || d->label[0] == '-') continue;
+        stage_value(sp, d, *vp, q.val[c], &unit);
+        if (unit && unit[0] && str_len(q.val[c]) + str_len(unit) < 6u) str_cpy(q.val[c] + str_len(q.val[c]), unit, 6);
+        q.label[c] = stage_label(c, d);
+        q.ratio[c] = (int16_t)clamp(RATIO(d, *vp), 0, 1000);
+        q.on[c] = 1;
+        sig = str_hash(str_hash(sig, q.val[c]), q.label[c]) + (uint32_t)q.ratio[c];
+    }
+    if (!ui.force && !stage.drop && sig == drawn) return;
+    drawn = sig;
+    stage.drop = 0;
+    for (uint32_t band = 0; band < ST_ROWS_H; band += CV_MAX / 240u) {
+        cv_begin_band(240, ST_ROWS_H, T_BG, band);
+        cv_bg = T_BG;
+        mol_knobs(&q, ui.hot_col & 3u);
+        cv_blit_band(0, ST_ROW_Y);
+    }
+}
 static void stage_knobs(void)
 {
     int out = stage_knobs_out();
     if (out && !stage.out) {
         stage.out = 1;
-        stage.drop = ST_DROP;
-        lcd_fill(0, Y_LABEL, 240, Y_GRAPH - Y_LABEL, T_BG);   /* (the rows under the strip go at once) */
+        stage.drop = 1;
+        if (ui.home_pg) lcd_fill(0, Y_LABEL, 240, Y_GRAPH - Y_LABEL, T_BG);
     } else if (!out && stage.out) {
         stage.out = 0;
         memset(stage.col, 0, sizeof stage.col);         /* (the rows back, HOME's second page whole) */
         view_reset();
         memset(ui.col, 0, sizeof ui.col);
-        lcd_fill(0, Y_LABEL, 240, ST_BAND_Y - Y_LABEL, T_BG);
+        if (ui.home_pg) lcd_fill(0, Y_LABEL, 240, ST_BAND_Y - Y_LABEL, T_BG);
         return;
     }
     if (!stage.out)
         return;
-    if (stage.drop) {                                   /* each cell whole (its value snaps, no roll), its bottom rows */
-        uint32_t c;
-        for (c = 0; c < 4u; c++) {
-            ui.col[c][0] = 0;
-            ui.roll[c].sig = (uint8_t)~ui.roll[c].sig;
-        }
-        stage_drop_rows = (uint8_t)((ST_DROP + 1u - stage.drop) * CARD_H / ST_DROP);
-        stage_columns();
-        stage_drop_rows = 0;
-        stage.drop--;
-        return;
-    }
-    stage_columns();
+    if (ui.home_pg) stage_columns();
+    else stage_knob_mol();
 }
 
-/* every frame the knobs; every other frame (the scope's) the rows (or, the knobs out, their picture), then the band
- * last */
+/* every frame the knobs; every other frame (the scope's) the rows, then the band last */
 static void stage_draw(void)
 {
     uint32_t k;
@@ -674,12 +685,10 @@ static void stage_draw(void)
     stage_knobs();
     if (!ui.force && (ui.frame & 1u))
         return;
-    if (stage.out && !ui.home_pg)
-        stage_shape();
     for (k = trk_group(); k < trk_group() + stage_rows(); k++)   /* (the selected track's four) */
         if (k < trk_n())
             stage_row(k);
         else
-            stage_free(k, &stage.col[k]);
+            stage_add(k);
     stage_band();
 }

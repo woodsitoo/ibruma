@@ -14,8 +14,8 @@ typedef struct { const char *title; uint8_t pic, n; lrow_t row[16]; } list_t;
 static const list_t LISTS[] = {
     {"SCL", LP_SCALE, 7, {{"SCL", 0}, {"SCALES", 1}, {"SCL", 2}, {"MPC", 0}, {"SCL", 3}, {"SCL", 1}, {"NOTES", 0}}},   /* (MPC: QNT MPC's
                                                                                                     * pad degree) */
-    {"STRUM", LP_GRAPH, 8, {{"STRUM", 0}, {"STRUM", 1}, {"STRUM", 2}, {"STRUM", 3}, {"STRUM 2", 0}, {"STRUM 2", 1},
-                            {"STRUM 2", 2}, {"STRUM 2", 3}}},   /* BRÜMA: the guitar (guitar.c), its neck below */
+    {"STRUM", LP_GRAPH, 8, {{"STRUM", 0}, {"STRUM 2", 0}, {"STRUM", 3}, {"STRUM 2", 1}, {"STRUM 2", 2}, {"STRUM 2", 3},
+                            {"STRUM", 1}, {"STRUM", 2}}},   /* the guitar (guitar.c), by use; left alone: its neck (mol.c) */
     {"VOICE", LP_NONE, 9, {{"VOICE", 0}, {"VOICE", 1}, {"VOICE", 2}, {"VOICE", 3}, {"VOICE 2", 0}, {"VOICE 2", 1},
                            {"VOICE 2", 2}, {"VOICE 2", 3}, {"VOICE 3", 0}}},
     {"FM LFO", LP_NONE, 7, {{"FM LFO", 0}, {"FM LFO", 1}, {"FM LFO", 2}, {"FM LFO", 3}, {"FM LFO 2", 0}, {"FM LFO 2", 1},
@@ -232,6 +232,9 @@ static int32_t row_draw(int32_t y, const char *lb, const char *v, uint16_t vc, i
     }
     if (more)
         cv_text_on(222, ty_y(cy, tf), tf, ">", on ? onc : T_DIM, bg);
+    char low[24];
+    mol_low(low, lb, sizeof low);                       /* (hertzzz: names small) */
+    lb = low;
     nf = nf == tf ? ty_fit(tf, lb, vx - 8 - 12) : nf;
     cv_free_text(12, ty_y(cy, nf), nf, lb, on ? (ux.gloss ? T_INK : T_TEXT) : T_SEC, bg, vx - 8 - 12);
     return vx;
@@ -281,7 +284,12 @@ static void list_draw(void)
 {
     const list_t *l = list_on();
     uint32_t r, sig, vis;
-    int32_t pic_y = l->pic == LP_SCALE ? LIST_Y0 + 4 * LIST_ROW + 2 : l->pic == LP_GRAPH ? LIST_Y0 + 2 * LIST_ROW + 2 :
+    int guitar = l->pic == LP_GRAPH;                    /* (STRUM: its rows while a knob turns, then the neck) */
+    if (guitar && mol_view()) {
+        draw_head();
+        return;
+    }
+    int32_t pic_y = l->pic == LP_SCALE ? LIST_Y0 + 4 * LIST_ROW + 2 :
                     PV_SOUND_Y;
     char lb[16], v[16];
     uint16_t vc;
@@ -316,11 +324,5 @@ static void list_draw(void)
             ps = s2;
             list_scale_pic(pic_y, PV_SOUND_Y - pic_y);
         }
-    } else if (l->pic == LP_GRAPH) {                    /* (the page's graph, as the panel draws it) */
-        graph_y = pic_y;
-        graph_h = PV_SOUND_Y - pic_y;
-        draw_graph();
-        graph_y = Y_GRAPH;
-        graph_h = H_GRAPH;
     }
 }

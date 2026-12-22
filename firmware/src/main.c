@@ -220,7 +220,7 @@ static void fm1_main(void)
     fm1__pc_out(6,0);                         /* codec held quiet before flash and splash */
     settings_init();                           /* a readable default palette before loading flash */
     lcd_init();                                /* maintenance must be visible before any boot writes */
-    boot_splash();                             /* BRÜMA: the logo out of the mist (boot_splash.c) */
+    boot_splash();                             /* the logo (boot_splash.c) */
     draw_text_line(0, 222, 240, TY_LB, MELODEE_VERSION, splash_gray(96), 0, 1);   /* (#86: the version) */
     lcd_sync();
     dsp_tables_init();                        /* the RAM lookup tables (FM6), before anything renders */

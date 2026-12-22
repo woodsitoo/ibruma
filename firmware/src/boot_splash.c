@@ -1,107 +1,120 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Copyright (C) 2026 BRÜMA contributors */
-/* BRÜMA's power-on splash (included by main.c after lcd.c; tests/boot_splash_test.c includes it with a host LCD).
- * As a classic music player starts: a black screen, the logo in white. The Bruma logo rises out of a mist
- * (a soft, rippling edge climbing from below), the wordmark fades in under it, then a thin progress bar
- * follows the start-up (boot_progress). Fixed black and white, as the crash screen, so it reads the same
- * whatever palette is saved. Masks: build/gen/boot_logo.h (tools/gen_boot_logo.py), 4-bit alpha.
- * About 1.1 s: SPLASH_FRAMES frames of SPLASH_MS ms; each frame draws only the logo and wordmark boxes. */
+ * Copyright (C) 2026 hertzzz contributors */
+/* hertzzz's power-on splash (included by main.c after lcd.c; tests/boot_splash_test.c includes it with a host LCD):
+ * a black screen, the logo in white, its asterisk lime. "hertz" is wiped in from the left, the two last z's drop down their stair one after
+ * the other, the asterisk lands and then blinks lime and white while "by bruma" and the Bruma logo
+ * fade in under it and a bar follows the start-up
+ * (boot_progress). Fixed colours, whatever palette is saved. The mask: build/gen/boot_logo.h (tools/gen_boot_logo.py).
+ * About a second: SPLASH_FRAMES frames of SPLASH_MS ms. */
 #include "boot_logo.h"
+#include "boot_by.h"
 
 #define SPLASH_LOGO_X ((240u - BOOT_LOGO_W) / 2u)
-#define SPLASH_LOGO_Y 34u
-#define SPLASH_WORD_X ((240u - BOOT_WORD_W) / 2u)
-#define SPLASH_WORD_Y 166u
-#define SPLASH_RISE 22u                       /* frames of the logo rising out of the mist */
-#define SPLASH_WFADE 10u                      /* frames of the wordmark's fade, starting SPLASH_WSTART */
-#define SPLASH_WSTART (SPLASH_RISE - 4u)
-#define SPLASH_FRAMES (SPLASH_WSTART + SPLASH_WFADE + 1u)
-#define SPLASH_MS 33u
-#define SPLASH_SOFT 28                        /* the mist's depth, rows */
-#define SPLASH_BAR_W 120u
-#define SPLASH_BAR_Y 214u
+#define SPLASH_LOGO_Y 62u
+#define SPLASH_WIPE 11u                       /* frames of "hertz" */
+#define SPLASH_Z2 13u                         /* the frame each piece starts to drop */
+#define SPLASH_Z3 17u
+#define SPLASH_STAR 21u
+#define SPLASH_FRAMES 26u
+#define SPLASH_MS 40u
+#define SPLASH_BAR_W 212u
+#define SPLASH_BAR_X 14u
+#define SPLASH_BAR_Y 210u
+#define SPLASH_BY_X ((240u - BOOT_BY_W) / 2u)
+#define SPLASH_BY_Y 154u
+#define SPLASH_INK 0xFFFFu
+#define SPLASH_LIME 0xC780u
+#define SPLASH_TRACK 0x2945u
 
-static const int8_t SPLASH_WAVE[16] = {0, 3, 5, 6, 6, 5, 3, 1, 0, -2, -4, -5, -5, -4, -3, -1};
-
-static uint32_t splash_mask(const uint8_t *m, uint32_t w, uint32_t x, uint32_t y)
+static uint32_t splash_mask(uint32_t x, uint32_t y)
 {
-    uint8_t b = m[y * ((w + 1u) / 2u) + x / 2u];
-    return x & 1u ? b & 15u : b >> 4;
+    uint32_t i = y * BOOT_LOGO_W + x;
+    return (boot_logo[i >> 1] >> ((i & 1u) ? 0 : 4)) & 15u;
 }
-
-static uint16_t splash_gray(uint32_t g)        /* 0..255 -> RGB565 gray */
+/* the logo's piece at (x, y): 0 hertz, 1 and 2 the stair's z's, 3 the asterisk */
+static uint32_t splash_piece(uint32_t x, uint32_t y)
 {
-    return (uint16_t)(((g >> 3) << 11) | ((g >> 2) << 5) | (g >> 3));
+    uint32_t u = x * 1000u / BOOT_LOGO_W, v = y * 1000u / BOOT_LOGO_H;
+    if (u >= 853u && v < 510u) return 3;
+    if (u >= 748u || (u >= 744u && v > 895u)) return 2;
+    if (u >= 626u || (u >= 611u && v > 766u)) return 1;
+    return 0;
 }
-
-/* the logo's pixel (lx, ly) in frame f: 0..255 */
-static uint32_t splash_logo(uint32_t lx, uint32_t ly, uint32_t f)
+/* the alpha (0..15) of the logo's pixel in frame f */
+static uint32_t splash_px(uint32_t x, uint32_t y, uint32_t f, uint32_t *star)
 {
-    uint32_t a = splash_mask(boot_logo, BOOT_LOGO_W, lx, ly);
-    int32_t t, edge, v;
-    if (!a) return 0;
-    if (f >= SPLASH_RISE) return a * 17u;
-    t = (int32_t)(f * 256u / (SPLASH_RISE - 1u));                     /* 0..256 */
-    edge = (int32_t)BOOT_LOGO_H + SPLASH_SOFT - t * ((int32_t)BOOT_LOGO_H + 2 * SPLASH_SOFT) / 256;
-    {                                                                 /* the mist's ripple, smooth */
-        uint32_t ph = lx * 256u / 7u + f * 256u, i = (ph >> 8) & 15u, fr = ph & 255u;
-        edge -= (SPLASH_WAVE[i] * (int32_t)(256u - fr) + SPLASH_WAVE[(i + 1u) & 15u] * (int32_t)fr) / 256;
+    static const uint8_t DROP[4] = {14, 6, 2, 0};     /* (a piece lands in four frames) */
+    static const uint8_t START[4] = {0, SPLASH_Z2, SPLASH_Z3, SPLASH_STAR};
+    uint32_t p, k;
+    for (k = 1; k < 4u; k++) {                        /* a dropping piece: read from where it lands */
+        uint32_t d;
+        if (f < START[k]) continue;
+        d = f - START[k] < 4u ? DROP[f - START[k]] : 0u;
+        if (y + d < BOOT_LOGO_H && splash_piece(x, y + d) == k) {
+            uint32_t a = splash_mask(x, y + d);
+            if (a) { *star = k == 3u; return a; }
+        }
     }
-    v = ((int32_t)ly - edge) * 256 / SPLASH_SOFT;                     /* below the edge: shown */
-    if (v <= 0) return 0;
-    if (v > 256) v = 256;
-    return a * 17u * (uint32_t)v / 256u;
+    p = splash_piece(x, y);
+    *star = 0;
+    return !p && x * SPLASH_WIPE < (f + 1u) * BOOT_LOGO_W * 63u / 100u ? splash_mask(x, y) : 0u;
 }
-
-static uint32_t splash_word(uint32_t wx, uint32_t wy, uint32_t f)
+static uint16_t splash_mix(uint16_t c, uint32_t a)    /* c on black, a of 15 */
 {
-    uint32_t a = splash_mask(boot_word, BOOT_WORD_W, wx, wy);
-    if (!a || f < SPLASH_WSTART) return 0;
-    if (f >= SPLASH_WSTART + SPLASH_WFADE) return a * 17u;
-    return a * 17u * (f - SPLASH_WSTART) / SPLASH_WFADE;
+    uint32_t r = (c >> 11) * a / 15u, g = ((c >> 5) & 63u) * a / 15u, b = (c & 31u) * a / 15u;
+    return (uint16_t)(r << 11 | g << 5 | b);
 }
-
-#define SPLASH_ROW_W (BOOT_LOGO_W > BOOT_WORD_W ? BOOT_LOGO_W : BOOT_WORD_W)
-
-/* a box of the frame, row by row: two row buffers (on the stack: start-up only, no RAM kept), one filling while
- * the other goes out */
-static void splash_box(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint32_t f, int logo)
+/* the box x0 .. x0 + w of the logo, row by row through two buffers (on the stack: start-up only) */
+static void splash_box(uint32_t x0, uint32_t y0, uint32_t w, uint32_t h, uint32_t f, uint16_t tint)
 {
-    uint16_t splash_row[2][SPLASH_ROW_W];
+    uint16_t row[2][BOOT_LOGO_W];
     uint32_t r, c, b = 0;
-    lcd_window(x, y, x + w - 1u, y + h - 1u);
+    lcd_window(SPLASH_LOGO_X + x0, SPLASH_LOGO_Y + y0, SPLASH_LOGO_X + x0 + w - 1u, SPLASH_LOGO_Y + y0 + h - 1u);
     for (r = 0; r < h; r++, b ^= 1u) {
         for (c = 0; c < w; c++) {
-            uint16_t px = splash_gray(logo ? splash_logo(c, r, f) : splash_word(c, r, f));
-            splash_row[b][c] = (uint16_t)((px >> 8) | (px << 8));   /* the panel takes big-endian */
+            uint32_t star, a = splash_px(x0 + c, y0 + r, f, &star);
+            uint16_t px = splash_mix(star ? tint : SPLASH_INK, a);
+            row[b][c] = (uint16_t)((px >> 8) | (px << 8));   /* the panel takes big-endian */
         }
-        lcd_data(splash_row[b], w * 2u);       /* (waits for the other buffer's transfer first) */
+        lcd_data(row[b], w * 2u);                     /* (waits for the other buffer's transfer first) */
     }
-    lcd_sync();                                /* (before the buffers leave the stack) */
+    lcd_sync();                                       /* (before the buffers leave the stack) */
 }
+static void boot_splash_frame(uint32_t f) { splash_box(0, 0, BOOT_LOGO_W, BOOT_LOGO_H, f, SPLASH_LIME); }
 
-static void boot_splash_frame(uint32_t f)
+/* its signature under it, "by bruma" and the Bruma logo, lit to lv of 15 */
+static void splash_by(uint32_t lv)
 {
-    splash_box(SPLASH_LOGO_X, SPLASH_LOGO_Y, BOOT_LOGO_W, BOOT_LOGO_H, f, 1);
-    if (f >= SPLASH_WSTART)
-        splash_box(SPLASH_WORD_X, SPLASH_WORD_Y, BOOT_WORD_W, BOOT_WORD_H, f, 0);
-}
-
-/* the start-up's progress under the wordmark: pct 0..100 (a thin bar, light track, white fill) */
-static void boot_progress(uint32_t pct)
-{
-    uint32_t x = (240u - SPLASH_BAR_W) / 2u, fill = SPLASH_BAR_W * (pct > 100u ? 100u : pct) / 100u;
-    if (fill) lcd_fill(x, SPLASH_BAR_Y, fill, 3, 0xFFFFu);
-    if (fill < SPLASH_BAR_W) lcd_fill(x + fill, SPLASH_BAR_Y, SPLASH_BAR_W - fill, 3, splash_gray(64));
+    uint16_t row[2][BOOT_BY_W];
+    uint32_t r, c;
+    lcd_window(SPLASH_BY_X, SPLASH_BY_Y, SPLASH_BY_X + BOOT_BY_W - 1u, SPLASH_BY_Y + BOOT_BY_H - 1u);
+    for (r = 0; r < BOOT_BY_H; r++) {
+        for (c = 0; c < BOOT_BY_W; c++) {
+            uint32_t i = r * BOOT_BY_W + c;
+            uint16_t px = splash_mix(SPLASH_INK, ((boot_by[i >> 1] >> ((i & 1u) ? 0 : 4)) & 15u) * lv / 15u);
+            row[r & 1u][c] = (uint16_t)((px >> 8) | (px << 8));
+        }
+        lcd_data(row[r & 1u], BOOT_BY_W * 2u);
+    }
     lcd_sync();
 }
 
+/* the start-up's progress under the logo: pct 0..100; the asterisk blinks */
+static void boot_progress(uint32_t pct)
+{
+    uint32_t fill = SPLASH_BAR_W * (pct > 100u ? 100u : pct) / 100u, x = BOOT_LOGO_W * 850u / 1000u;
+    if (fill) lcd_fill(SPLASH_BAR_X, SPLASH_BAR_Y, fill, 4, SPLASH_LIME);
+    if (fill < SPLASH_BAR_W) lcd_fill(SPLASH_BAR_X + fill, SPLASH_BAR_Y, SPLASH_BAR_W - fill, 4, SPLASH_TRACK);
+    splash_box(x, 0, BOOT_LOGO_W - x, BOOT_LOGO_H / 2u, SPLASH_FRAMES, pct < 100u && (pct / 13u) & 1u ? SPLASH_INK : SPLASH_LIME);
+    lcd_sync();
+}
 static void boot_splash(void)
 {
     uint32_t f;
     lcd_fill(0, 0, 240, 240, 0);
     for (f = 0; f < SPLASH_FRAMES; f++) {
         boot_splash_frame(f);
+        if (f >= SPLASH_Z3) splash_by((f - SPLASH_Z3 + 1u) * 15u / (SPLASH_FRAMES - SPLASH_Z3));
         fm1_delay_ms(SPLASH_MS);
     }
     boot_progress(0);

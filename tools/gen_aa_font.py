@@ -60,11 +60,11 @@ PIXEL = Path(__file__).resolve().parents[1] / "assets" / "fonts" / "melodee_pixe
 
 def preset(name):
     if name == "rubik":
-        v = str(FONTS.parent / "assets" / "fonts" / "Rubik[wght].ttf")       # SIL OFL 1.1, Google Fonts
-        return [("LB", v + "@500", 16, (32, 126), EXTRAS, 0.0, PHASES),             # the large type's roles
-                ("TX", v + "@500", 20, (32, 126), EXTRAS, 0.0, PHASES),
-                ("VL", v + "@500", 28, (32, 126), EXTRAS, 0.0, 1),
-                ("HR", v + "@500", 48, (32, 32), [ord(c) for c in HR_CHARS[1:]], 0.0, 1),
+        v = str(FONTS.parent / "assets" / "fonts" / "InterTight[wght].ttf")   # hertzzz's face (SIL OFL 1.1, Google Fonts)
+        return [("LB", v + "@600", 16, (32, 126), EXTRAS, 0.0, PHASES),             # the large type's roles
+                ("TX", v + "@700", 20, (32, 126), EXTRAS, -0.025, PHASES),
+                ("VL", v + "@800", 28, (32, 126), EXTRAS, -0.04, 1),
+                ("HR", v + "@800", 48, (32, 32), [ord(c) for c in HR_CHARS[1:]], -0.05, 1),
                 ("PIX", str(PIXEL), 0, (32, 126), EXTRAS, None, 1, [("LB", 2, 1), ("TX", 2, 0), ("VL", 3, 0), ("HR", 5, 0)])]
     raise SystemExit(f"unknown preset {name}")
 
@@ -181,7 +181,9 @@ def shared_kern(faces, kern_min):
     """the kerning of every face as one table (KERN_PX): (C text, {ch: left class}, {ch: right class}, right classes,
     the order of AF_KL / AF_KR, bytes)"""
     fonts = {f[1] for f in faces}
-    assert len(fonts) == 1, "one kerning table: every face of one font and weight"
+    assert len({f.split("@")[0] for f in fonts}) == 1, "one kerning table: every face of one font"
+    fonts = {next(f[1] for f in faces if f[0] in ("VL", faces[0][0]) and (f[0] == "VL" or len(faces) == 1))} \
+        if len(fonts) > 1 else fonts                  # (hertzzz: several weights, the values' kerning for all)
     order = []
     for f in sorted(faces, key=lambda f: -(f[3][1] - f[3][0] + 1 + len(f[4]))):
         for c in [chr(c) for c in range(f[3][0], f[3][1] + 1)] + [chr(c) for c in f[4]]:

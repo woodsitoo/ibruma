@@ -1,9 +1,9 @@
-# BRÜMA
+# hertzzz
 
-Custom firmware for the M-VAVE FM-1 by Bruma, based on [Melodee](https://github.com/keremimo/melodee)
+Custom firmware for the M-VAVE FM-1 (BRÜMA until 2026-12), based on [Melodee](https://github.com/keremimo/melodee)
 by Kerem Kilic (Ellic Studio) and Felucca by Leo Kuroshita (Hügelton Instruments). GPL-3.0-only, like them.
 
-What BRÜMA adds (SCL > CHORD, CHRD):
+What hertzzz adds (SCL > CHORD, CHRD):
 
 - **KEYS**: F3..B3 choose the chord (F3 6, F#3 DIM, G3 m7, G#3 MIN, A3 M7, A#3 MAJ, B3 9; MIN + MAJ sus4,
   DIM + MAJ aug, all three black keys a power chord); C4 up plays any root. No chord key: the scale's own triad.
@@ -15,12 +15,15 @@ What BRÜMA adds (SCL > CHORD, CHRD):
 - **VOIC LEAD**: voice leading, each chord in the inversion and octave nearest the one before.
 - The suggested next chord's root keys shine brightest: press one to play it.
 - A chord key pressed or let go while a root is held changes the chord at once (only the differing notes).
-- **The living chord view** (CHORD page, KEYS and SCALE): no words. A mist creature shaped by the chord's quality,
-  coloured by the emotion its kind carries (after Palmer et al. 2013 and Lahdelma & Eerola 2016: major yellow, minor
-  grey blue, diminished dark red, ...), moving with its tension, the chord's name and degree over it while it sounds;
-  at rest the Ü of the logo, which melts into the creature; the next chords with their emotions' icons; the last
-  eight chords along the bottom edge (the emotional map); the scale's chords orbit it, threads
-  with running sparks lead to the chords it wants to go to, a trail comes from the chord before.
+- **The molecule** (`mol.c`): the whole look. HOME: each track a disc in a chain, its name's underscore a bar carrying
+  its steps. A knob turned: the four knobs as discs, each as big as its value. CHORD: the chord's notes bonded to its
+  root and the chords it leads to, the strongest first; STRUM: the pattern's strokes as a chain beside the neck. Those
+  two show their settings while a knob turns, and the molecule when left alone.
+- **The asterisk** (`mol.c` mol_asterisk): hertzzz's character, its face cut in punctuation. In CHORD it is the chord's root;
+  small, it listens in HOME's band; it stands by the neck in STRUM without a pattern. Major ^^), maj7 uu), minor ..(,
+  m7 ,,~, 7 ;), 9 **D, dim xxw, aug !!O, sus .o.., power ><=; a kit's kick, snare and hats too. It blinks, looks about,
+  jumps on each strike and sleeps (zzz) after twelve quiet seconds.
+- **17 colourways** (`tools/gen_ui_palettes.py`): HERTZZZ (lime, black, white: the default), INVERTIDA, and fifteen more.
 - **ARP patterns** (after ChoralRoot's PERF): ARP MODE ALBRT (Alberti), WALTZ, BROKN, CSCD (cascade), GALOP, SKIP,
   LADDR, DRIVE, SYNC (syncopated), BALLD (ballad) over the held chord, with accents; HARP runs three octaves. The
   chord view shows the sounding arp note as a spark on the creature's rim. On a MIDI Track (5..8) the arp goes out
@@ -55,9 +58,9 @@ What BRÜMA adds (SCL > CHORD, CHRD):
   TONE, 4 voices (a chord), 24 grains a part. 12 presets (PETAL CLOUD, PETAL KEYS, BLOOM, AHH CHOIR, VOX CHOPS,
   BIRDSONG, RAINDROPS, GLASS DUST, WIND, SEED BOX, HALO PAD, FROZEN), in the library beside SOFT PIANO and the kits.
   `tests/bruma_grain_demo.c` checks and renders them.
-- **No Bluetooth MIDI**: the BRÜMA build sets `MELODEE_BLE=0` (the workflow): USB MIDI only; that freed ~46 KB of
+- **No Bluetooth MIDI**: the hertzzz build sets `MELODEE_BLE=0` (the workflow): USB MIDI only; that freed ~46 KB of
   flash (GRAIN needed room: the app body was ~0.5 KB from full).
-- **SCALE's own chord keys** (BRÜMA 2): in CHRD SCALE the scale already makes each chord major or minor, so the
+- **SCALE's own chord keys** (hertzzz 2): in CHRD SCALE the scale already makes each chord major or minor, so the
   seven keys F3..B3 colour it instead, every tone from the scale: **F3 7, F#3 SUS2, G3 9, G#3 SUS4, A3 11, A#3 4THS,
   B3 13**. White keys stack thirds left to right (7 + 9 a ninth chord, 7 + 9 + 11 an eleventh, 7 + 13 a
   thirteenth; alone: add9, add11, the 6); black keys reshape (sus2, sus4, both; 4THS the stacked-fourths voicing).
@@ -86,12 +89,12 @@ What BRÜMA adds (SCL > CHORD, CHRD):
   (`tests/ui_test.c` runs both ways).
 - **FM6 presets F25..F37** (hidden but SOFT PIANO for now): lo-fi bedroom pop (DAISY EP, TAPE FLUTE, JAZZ DX, BEDROOM BS, HYPER PLK, TOY BELL)
   and ambient (MIST PAD, GLASS AIR, SLOW BELLS, DRONE, SHIMMER, DUST KEYS), SOFT PIANO, the main sound; `tests/bruma_presets_demo.c` plays them.
-- **The power-on splash**: the Bruma logo rising out of a mist, the BRÜMA wordmark, a progress bar.
+- **The power-on splash**: the Bruma logo rising out of a mist, the hertzzz wordmark, a progress bar.
 - **Palettes**: BRUMA (the default: black, flat, one fixed colour per knob) and CLASSIC (white, silver header,
   glossy selection bars).
 
 Code: `firmware/src/chord_keys.c`, `bruma_view.c`, `boot_splash.c`; tools `tools/gen_boot_logo.py`; tests
-`tests/chord_test.c`, `tests/bruma_view_test.c`, `tests/boot_splash_test.c`.
+`tests/chord_test.c`, `tests/hertzzz_view_test.c`, `tests/boot_splash_test.c`.
 
 Building: push to `main` and GitHub Actions (`.github/workflows/ibruma.yml`) builds `bruma.fwsc`; download it
 from the run's Artifacts and install it with M-Flasher (hold REC while switching on). Locally: see BUILDING.md.

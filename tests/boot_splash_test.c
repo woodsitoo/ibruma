@@ -2,7 +2,7 @@
  * Copyright (C) 2026 BRÜMA contributors */
 /* The power-on splash (firmware/src/boot_splash.c) on a host LCD: every pixel written lands in a 240 x 240
  * frame buffer; checks the boxes stay on the screen, the first frame is black, the last shows the whole logo
- * and wordmark, the progress bar fills; with an argument, writes each frame as DIR/splash_NN.ppm.
+ * lit, the progress bar fills; with an argument, writes each frame as DIR/splash_NN.ppm.
  * Run: cc -Ibuild/gen -Ifirmware/src tests/boot_splash_test.c && ./a.out [DIR] */
 #include <stdint.h>
 #include <stdio.h>
@@ -67,11 +67,11 @@ int main(int argc, char **argv)
     uint32_t full = 0, first;
     dir = argc > 1 ? argv[1] : 0;
     for (uint32_t i = 0; i < BOOT_LOGO_W * BOOT_LOGO_H; i++)
-        full += splash_mask(boot_logo, BOOT_LOGO_W, i % BOOT_LOGO_W, i / BOOT_LOGO_W) != 0;
+        full += splash_mask(i % BOOT_LOGO_W, i / BOOT_LOGO_W) != 0;
     lcd_fill(0, 0, 240, 240, 0);
     boot_splash_frame(0);
     first = lit(0, 0, 240, 240);
-    bad += check("frame 0: the logo still in the mist (at most a sliver lit)", first < full / 20u);
+    bad += check("frame 0: at most a sliver of the logo", first < full / 8u);
     memset(fb, 0xFF, sizeof fb);
     frame_no = 0;
     boot_splash();
@@ -79,15 +79,21 @@ int main(int argc, char **argv)
     bad += check("about a second of frames", delays == SPLASH_FRAMES && SPLASH_FRAMES * SPLASH_MS >= 900u &&
                  SPLASH_FRAMES * SPLASH_MS <= 1500u);
     bad += check("the last frame: the whole logo lit", lit(SPLASH_LOGO_X, SPLASH_LOGO_Y, BOOT_LOGO_W, BOOT_LOGO_H) == full);
-    bad += check("  the wordmark under it", lit(SPLASH_WORD_X, SPLASH_WORD_Y, BOOT_WORD_W, BOOT_WORD_H) > 200u);
+    {
+        uint32_t lime = 0;
+        for (uint32_t i = 0; i < 240u * 240u; i++) lime += i % 240u > 190u && i / 240u < 115u && fb[i] == SPLASH_LIME;
+        bad += check("  its asterisk lime", lime > 60u);
+    }
+    (void)0;
+    bad += check("  by bruma and its logo under it", lit(SPLASH_BY_X, SPLASH_BY_Y, BOOT_BY_W, BOOT_BY_H) > 500u);
     bad += check("  black everywhere else (above the logo)", !lit(0, 0, 240, SPLASH_LOGO_Y));
-    bad += check("  the progress bar's track, empty", fb[SPLASH_BAR_Y * 240u + 60u] == splash_gray(64));
+    bad += check("  the progress bar's track, empty", fb[SPLASH_BAR_Y * 240u + 60u] == SPLASH_TRACK);
     boot_progress(50);
-    bad += check("progress 50%: half the bar white", fb[SPLASH_BAR_Y * 240u + 61u] == 0xFFFFu &&
-                 fb[SPLASH_BAR_Y * 240u + 179u] == splash_gray(64));
+    bad += check("progress 50%: half the bar lime", fb[SPLASH_BAR_Y * 240u + 61u] == SPLASH_LIME &&
+                 fb[SPLASH_BAR_Y * 240u + 179u] == SPLASH_TRACK);
     boot_progress(100);
     if (dir) { frame_no = 99; dump(); }
-    bad += check("progress 100%: all white", fb[SPLASH_BAR_Y * 240u + 179u] == 0xFFFFu);
+    bad += check("progress 100%: all lime", fb[SPLASH_BAR_Y * 240u + 179u] == SPLASH_LIME);
     printf("%s\n", bad ? "BOOT SPLASH TEST FAILED" : "boot splash test passed");
     return bad != 0;
 }

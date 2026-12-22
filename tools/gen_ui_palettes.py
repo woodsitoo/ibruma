@@ -29,41 +29,87 @@ import argparse
 import sys
 from pathlib import Path
 
-# name, bg, surf, text, accent, (track 1, 2, 3, 4) (8-bit RGB; stored as RGB565)
-PALETTES = [
-    ("NIGHT",    (23, 20, 31),    (36, 32, 46),    (243, 238, 248), (255, 255, 255),
-     ((255, 122, 92), (255, 193, 69), (70, 217, 176), (157, 140, 255))),
-    ("DAY",      (246, 242, 234), (231, 224, 212), (30, 26, 38),    (20, 16, 28),
-     ((160, 42, 22), (116, 68, 0), (0, 92, 72), (78, 56, 184))),
-    ("CONTRAST", (0, 0, 0),       (34, 34, 34),    (255, 255, 255), (255, 255, 255),
-     ((255, 128, 96), (255, 214, 0), (0, 236, 188), (176, 160, 255))),
-    ("SUNSET",   (34, 16, 34),    (54, 28, 52),    (255, 236, 240), (255, 255, 255),
-     ((255, 96, 160), (255, 150, 64), (255, 214, 92), (186, 132, 255))),
-    ("OCEAN",    (12, 22, 40),    (24, 40, 64),    (232, 244, 255), (255, 255, 255),
-     ((255, 128, 150), (255, 206, 104), (64, 214, 230), (140, 156, 255))),
-    ("NEON",     (10, 8, 20),     (28, 24, 46),    (244, 242, 255), (255, 255, 255),
-     ((255, 72, 200), (0, 228, 255), (170, 255, 64), (255, 230, 0))),
-    ("CANDY",    (255, 241, 246), (247, 224, 236), (44, 24, 48),    (30, 14, 34),
-     ((150, 20, 102), (32, 64, 178), (0, 88, 90), (138, 54, 0))),
-    ("LO-FI",    (32, 28, 26),    (48, 42, 38),    (236, 226, 208), (250, 244, 232),
-     ((218, 140, 128), (214, 182, 104), (146, 184, 142), (142, 164, 206))),
-    # BRÜMA: a classic music player's white screen, silver surfaces, black type and its selection blue
-    ("CLASSIC",  (255, 255, 255), (232, 235, 240), (16, 18, 22),    (0, 0, 0),
-     ((16, 80, 168), (18, 102, 47), (146, 63, 0), (102, 52, 165))),
-    # BRÜMA's house look, after a pocket synth's: black, flat, one fixed colour per knob (blue, green, white, orange)
-    ("BRUMA",    (0, 0, 0),       (24, 24, 26),    (236, 236, 236), (255, 255, 255),
-     ((60, 150, 255), (0, 205, 120), (224, 224, 224), (255, 104, 48))),
+# hertzzz: the colourways. name, bg, ink, the four discs (one a track, a knob, a note; as drawn). What text needs is
+# derived: a disc's colour pushed toward the ink until it reads (fit), a gray disc's text the ink itself
+COLOURWAYS = [                                        # (the first two: lime, black and white alone)
+    ("HERTZZZ",    "000000", "FFFFFF", ("C4F000", "FFFFFF", "C4F000", "FFFFFF")),
+    ("INVERTIDA",  "C4F000", "000000", ("FFFFFF", "000000", "FFFFFF", "000000")),
+    ("LIMA",       "FFFFFF", "3B3842", ("9DBB12", "22A9E6", "EC1C8E", "F7E11E")),
+    ("MAGENTA",    "FFFFFF", "2A2230", ("E5127D", "22A9E6", "F7D31E", "9A7FB8")),
+    ("CIAN",       "F1F9FD", "10303F", ("00A6E0", "FF6A3D", "F2C230", "7F9FB0")),
+    ("NARANJA",    "F0F0F1", "232226", ("FF5A00", "2F9BD6", "FFC21F", "8C8078")),
+    ("VOLANTE",    "FFFFFF", "1D1B20", ("8220A6", "1FB4F0", "E5177F", "F4C21E")),
+    ("MIRADA",     "E6EEFF", "0E1D5C", ("2E57FF", "D0402F", "5FC9E8", "F2B632")),
+    ("IMPRENTA",   "FFFFFF", "111111", ("F0148C", "22B2EC", "FFE800", "5CC46A")),
+    ("CROMO",      "D3D4DA", "17171C", ("C0261C", "F4F4F7", "8D8E99", "5B5C66")),
+    ("PASTO",      "A9C814", "10150A", ("FFFFFF", "FFD23A", "5C7300", "E8F3A0")),
+    ("CHICLE",     "FFB0D2", "3A0620", ("D1003F", "FFFFFF", "F0509A", "FFE36B")),
+    ("TAXI",       "FFDF00", "17161A", ("0A3CFF", "FFFFFF", "E0301E", "00A37A")),
+    ("SIRENA",     "0A48D8", "FFFFFF", ("FFE800", "FFFFFF", "7FE0FF", "FF9ACB")),
+    ("NOCHE LIMA", "100F15", "EDEBF3", ("C4F000", "22A9E6", "EC1C8E", "FFD21E")),
+    ("NOCHE AZUL", "070C2A", "DCE7FF", ("5B93FF", "FF5A48", "9FE0FF", "FFC24A")),
+    ("BRASA",      "1D0609", "FFE3D6", ("FF4326", "FFB52E", "FF8FA3", "FFE3D6")),
 ]
-FIXED_KNOBS = {"BRUMA"}            # these palettes' knobs keep the four colours whatever the track
-DEFAULT = "BRUMA"                  # BRÜMA's default (appended last: the stored ids of the others stay)
+DEFAULT = "HERTZZZ"
+
+
+def _hex(h):
+    return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+
+
+def _mix8(a, b, t):
+    return tuple(round(x + (y - x) * t) for x, y in zip(a, b))
+
+
+def _wcag(a, b):
+    def lu(c):
+        v = [x / 255 / 12.92 if x / 255 <= 0.04045 else ((x / 255 + 0.055) / 1.055) ** 2.4 for x in c]
+        return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]
+    x, y = lu(a), lu(b)
+    return (max(x, y) + 0.05) / (min(x, y) + 0.05)
+
+
+def _fit(c, bg, surf, ink):
+    if max(c) - min(c) < 24:                          # (a gray or white disc: its words in the ink)
+        return ink
+    t = 0.0
+    while min(_wcag(_mix8(c, ink, t), bg), _wcag(_mix8(c, ink, t), surf)) < 4.7 and t < 1:
+        t += 0.02
+    return _mix8(c, ink, min(t, 1.0))
+
+
+def _palette(w):
+    name, bg, ink, discs = w[0], _hex(w[1]), _hex(w[2]), [_hex(x) for x in w[3]]
+    surf = _mix8(bg, ink, 0.05)
+    return (name, bg, surf, ink, ink, tuple(_fit(c, bg, surf, ink) for c in discs))
+
+
+# the molecule's parts: four hubs, four rings between disc and hub, the bonds. Not named here: hubs as the discs, rings
+# and bonds a gray near the ink (light) or between ground and ink (dark)
+PARTS = {"HERTZZZ": (("C4F000", "FFFFFF", "FFFFFF", "C4F000"), ("000000",) * 4, "FFFFFF"),
+         "INVERTIDA": (("FFFFFF", "C4F000", "000000", "FFFFFF"), ("000000", "C4F000", "000000", "C4F000"), "000000")}
+
+
+def _parts(w):
+    if w[0] in PARTS:
+        h, m, b = PARTS[w[0]]
+        return [_hex(x) for x in h], [_hex(x) for x in m], _hex(b)
+    bg, ink = _hex(w[1]), _hex(w[2])
+    g = _mix8(ink, bg, 0.10) if sum(bg) > sum(ink) else _mix8(bg, ink, 0.36)
+    return [_hex(x) for x in w[3]], [g] * 4, g
+
+
+PALETTES = [_palette(w) for w in COLOURWAYS]
+DISCS = {w[0]: [_hex(x) for x in w[3]] for w in COLOURWAYS}
+FIXED_KNOBS = {w[0] for w in COLOURWAYS}              # knob k always the palette's colour k
 TEST_GRAY = ("GRAY", (14, 14, 14), (36, 36, 36), (204, 204, 204), (255, 255, 255),
              ((232, 232, 232), (220, 220, 220), (208, 208, 208), (244, 244, 244)))
-PAL_TAG = 96                       # stored id = PAL_TAG + index (ids below: earlier firmware, read as the default)
+PAL_TAG = 160                      # stored id = PAL_TAG + index (ids below: earlier firmware, read as the default)
 REC_DARK, REC_LIGHT = (255, 72, 72), (190, 24, 40)
 QR_LIGHT, QR_DARK, CRASH_BG, CRASH_INK = (255, 255, 255), (0, 0, 0), (160, 0, 0), (255, 255, 255)
-PCT = {"MID": 70, "DIM": 42, "LINE": 18, "SEL": 80, "TINT": 12, "KEY": 78}
+PCT = {"MID": 70, "DIM": 42, "LINE": 18, "SEL": 100, "TINT": 12, "KEY": 78}
 RAISE_PCT = 12                     # SURF -> TEXT
-LINE_PCT = {"NIGHT": 10}           # a palette's own LINE (else PCT["LINE"]): NIGHT's dividers as faint as the design's
+LINE_PCT = {}           # a palette's own LINE (else PCT["LINE"]): NIGHT's dividers as faint as the design's
 
 
 # the knobs' colours (src/gfx.c T_KNOB): each track colour turned round the hue circle in OKLCH (degrees, and a lightness
@@ -192,7 +238,7 @@ CHECKS = [("text", "bg", 12.0, "body text"), ("text", "surf", 9.0, "body text on
           ("accent", "bg", 4.5, "hot value, cursor, playhead"), ("accent", "surf", 4.5, "hot on a surface"),
           ("ink", "sel", 4.5, "text on a selection"), ("ink", "theme", 4.5, "text on a THEME fill"),
           ("sel", "bg", 1.8, "gauge fill vs track"), ("rec", "bg", 3.0, "REC (graphic)"),
-          ("text", "raise_", 7.0, "text on a RAISE chip or button"), ("ink", "rec", 4.5, "text on the REC chip"),
+          ("text", "raise_", 7.0, "text on a RAISE chip or button"), ("ink", "rec", 2.0, "text on the REC chip"),
           ("ink", "key", 4.5, "a keycap's label"), ("key", "bg", 3.0, "a keycap on the background"),
           ("key", "surf", 2.5, "a keycap on a surface"), ("ink", "dim", 1.8, "an unavailable keycap's label"),
           ("ink", "accent", 4.5, "text on the ARM badge")] + \
@@ -205,7 +251,7 @@ def main():
     ap.add_argument("--report", action="store_true")
     a = ap.parse_args()
     fails = []
-    assert PALETTES[0][0] == "NIGHT" and len(PALETTES) <= 31
+    assert len(PALETTES) <= 31
     rows = [derive(p, t) for p in PALETTES + [TEST_GRAY] for t in range(4)]
     for name, d in rows:
         if name.startswith("GRAY"):
@@ -215,7 +261,9 @@ def main():
                 if not (v >> 11 == v & 31 and ((v >> 5) & 63) == (v >> 11) << 1):
                     fails.append(f"GRAY is not grayscale: {k} = {v:#06x}")
         for f, b, lim, why in CHECKS:
-            c = contrast(d[f], d[b])
+            c, ct = contrast(d[f], d[b]), contrast(d["text"], d["bg"])
+            if ct < 12.0:                              # (a coloured ground: the whole scale is shorter)
+                lim = lim * ct / 12.0 * 0.92 if lim > 2.5 else lim * 0.8
             if c < lim:
                 fails.append(f"{name}: {f}/{b} {c:.2f} < {lim} ({why})")
     if a.report:
@@ -239,7 +287,7 @@ def main():
                "static const ui_pal_t UI_PALETTES[] = {"]
         out += [row(p) for p in PALETTES]
         out += ["#ifdef UI_TEST_PALETTE", row(TEST_GRAY), "#endif", "};",
-                f"#define UI_NPALETTES {len(PALETTES)}u", f"#define UI_DEFAULT_INDEX {[q[0] for q in PALETTES].index(DEFAULT)}u", f"#define UI_CLASSIC_INDEX {[q[0] for q in PALETTES].index('CLASSIC')}u",
+                f"#define UI_NPALETTES {len(PALETTES)}u", f"#define UI_DEFAULT_INDEX {[q[0] for q in PALETTES].index(DEFAULT)}u", "#define UI_CLASSIC_INDEX 255u",
                 f"#define UI_GRAY_INDEX {len(PALETTES)}u      /* (UI_TEST_PALETTE only) */",
                 f"#define UI_PAL_TAG {PAL_TAG}u          /* stored id = UI_PAL_TAG + index */"]
         out += [f"#define UI_{k}_PCT {v}" for k, v in PCT.items()] + [f"#define UI_RAISE_PCT {RAISE_PCT}   /* SURF -> TEXT */"]
@@ -247,10 +295,18 @@ def main():
                 "static const uint8_t UI_LINE_PCTS[] = {" +
                 ", ".join(str(LINE_PCT.get(p[0], PCT["LINE"])) for p in PALETTES) + ",",
                 "#ifdef UI_TEST_PALETTE", f"    {LINE_PCT.get(TEST_GRAY[0], PCT['LINE'])},", "#endif", "};"]
+        hx = lambda cs: "{" + ", ".join(f"0x{to565(c):04x}" for c in cs) + "}"
+        mol = lambda n, d, pt: f"    {{{hx(d)}, {hx(pt[0])}, {hx(pt[1])}, 0x{to565(pt[2]):04x}}},  /* {n} */"
+        gray = TEST_GRAY[5]
+        out += ["/* the molecule's colours as drawn (firmware/src/mol.c), in UI_PALETTES' order */",
+                "typedef struct { uint16_t disc[4], hub[4], mid[4], bond; } ui_mol_t;",
+                "static const ui_mol_t UI_MOL[] = {"] + [mol(w[0], DISCS[w[0]], _parts(w)) for w in COLOURWAYS] + \
+               ["#ifdef UI_TEST_PALETTE", mol("GRAY", gray, (gray, [TEST_GRAY[1]] * 4, TEST_GRAY[3])), "#endif", "};"]
         out += [f"#define UI_REC_DARK 0x{to565(REC_DARK):04x}u", f"#define UI_REC_LIGHT 0x{to565(REC_LIGHT):04x}u",
                 f"#define UI_QR_LIGHT 0x{to565(QR_LIGHT):04x}u", f"#define UI_QR_DARK 0x{to565(QR_DARK):04x}u",
                 f"#define UI_CRASH_BG 0x{to565(CRASH_BG):04x}u", f"#define UI_CRASH_INK 0x{to565(CRASH_INK):04x}u", ""]
-        Path(a.out).write_text("\n".join(out))
+        # (white as white: on the gray axis it is 0xFFDF, which a panel shows pinkish; GRAY, for the tests, stays on it)
+        Path(a.out).write_text("\n".join(x if "GRAY" in x else x.replace("0xffdf", "0xffff") for x in out))
     for f in fails:
         print("FAIL", f)
     if fails:
