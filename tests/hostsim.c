@@ -182,7 +182,7 @@ static void host_preset(track_t *t, uint32_t e, uint32_t pi)
  * BASS, a CZ-1 lead), kept so the sound regressions hear the same song */
 static void host_power_on_sound(track_t *t, uint32_t k)
 {
-    static const uint8_t DEMO[2][2] = {{ENGI_PROPHET, 4}, {ENGI_FM6, 4}};
+    static const uint8_t DEMO[2][2] = {{HZ_SYNTHS ? ENGI_PROPHET : 8u, 4}, {HZ_SYNTHS ? ENGI_FM6 : 8u, 4}};
     host_preset(t, DEMO[k % 2u][0], DEMO[k % 2u][1]);
 }
 

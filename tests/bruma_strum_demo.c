@@ -52,13 +52,13 @@ static int done(const char *name)
 }
 int main(int argc, char **argv)
 {
-    const char *dir = argc > 1 ? argv[1] : 0, *want = argc > 2 ? argv[2] : "HARP";
+    const char *dir = argc > 1 ? argv[1] : 0, *want = argc > 2 ? argv[2] : "NYLON";
     uint32_t pi, b;
     int bad = 0;
     memset(trk, 0, sizeof trk); trk_voices_bind(); eng_state_reset(); host_tracks_init();
     song.sel = 0; T = &trk[0];
-    for (pi = 0; pi < ENGINES[ENGI_FM6]->npresets && !str_eq(ENGINES[ENGI_FM6]->presets[pi].name, want); pi++) {}
-    if (pi < ENGINES[ENGI_FM6]->npresets) host_preset(T, ENGI_FM6, pi);
+    for (pi = 0; pi < ENGINES[8]->npresets && !str_eq(ENGINES[8]->presets[pi].name, want); pi++) {}
+    if (pi < ENGINES[8]->npresets) host_preset(T, 8u, pi);
     T->p[P_SCALE] = 1; T->p[P_ROOT] = 0; T->p[P_CHRD] = CH_OFF; T->p[P_AMODE] = 0;
     song.g[G_BPM] = 92;
     gtr_set[GS_ON] = 1;
