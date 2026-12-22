@@ -2225,6 +2225,8 @@ static void ui_input(void)
     mlearn_poll();
     pattern_poll();
     uint32_t pressed = fm1_input_edges(0), notes = fm1_input_note_edges(), now = fm1_ticks(), id, b, k;
+    uis_on = !(PREF_BITS & PREF_UIS_OFF);
+    if (pressed) uis_ask(2u);                           /* (UI SOUNDS: a knock a button) */
     dq_poll();                                          /* (destructive edits waiting for their loop end) */
     if (boot_work.state) {
         for (k = 0; k < NE; k++) (void)panel_enc(k);

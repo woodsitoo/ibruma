@@ -66,6 +66,7 @@ static int32_t midi_edit_value = -1;             /* scoped to page_knob's normal
 static int32_t panel_enc(uint32_t role)
 {
     int32_t value=fm1_enc_take(panel.enc[role]) * panel.dir[role];
+    if (value) uis_ask(1u);                    /* (UI SOUNDS: a tick, click.c) */
     if (value) {                               /* a local turn wins over remote input in this pass */
         midi_panel_absolute[role] = -1;
         midi_panel_mask &= (uint8_t)~(1u << role);

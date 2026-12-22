@@ -9,6 +9,8 @@
   8 bit mu-law (~27 KB a part, three parts at once); eight voices a part.
 - **MIDI out**: what the keys play, the strum, the arp, and what a pattern or a take plays by itself on tracks 1..4
   (`seq.c play_midi_on`) go out over USB, each track on its channel.
+- **UI SOUNDS** (SETTINGS, on by default; `click.c uis_render`): a tick a detent, a knock a button, at the DAC only (not in
+  the USB audio), following MASTER (`tests/hertzzz_uisound_test.c`).
 - **Pages** (`ui_hz.c`, `mol.c`): lists with the row picked a band; NOTES a metro line, the drum grid towers; ENV, LFO,
   the filter as curves; MIXER, MOD, FX, TEMPO, PATTERN in discs and bars; PATTERNS, SONG, the sound browser, PROJECT,
   USER, NAME, NEW SONG, MOTION, the questions, the notices, SETTINGS (COLOR as tiles while it turns) and About.
