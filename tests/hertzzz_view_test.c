@@ -90,10 +90,10 @@ int main(int argc, char **argv)
     turn(EN_K2, 1); draws(2); shot("chord-knob");
     bad += check("  a knob: the settings at once", !mol.full);
     for (i = 0; i < 200u; i++) { fm1_ms += 40u; draws(1); }     /* (the value list closes) */
-    {   /* the asterisk's faces: one a kind of chord, and asleep */
-        static const struct { uint16_t m; const char *n; uint8_t f; } F[] = {{0x091, "maj", FC_MAJ}, {0x891, "maj7", FC_MAJ7},
-            {0x089, "min", FC_MIN}, {0x489, "min7", FC_MIN7}, {0x491, "dom7", FC_DOM}, {0x095, "add9", FC_NINE},
-            {0x049, "dim", FC_DIM}, {0x111, "aug", FC_AUG}, {0x0A1, "sus4", FC_SUS}, {0x081, "pow", FC_POW}};
+    {   /* the asterisk with each kind of chord, and asleep */
+        static const struct { uint16_t m; const char *n; uint8_t f; } F[] = {{0x091, "maj", FC_REST}, {0x891, "maj7", FC_REST},
+            {0x089, "min", FC_REST}, {0x489, "min7", FC_REST}, {0x491, "dom7", FC_REST}, {0x095, "add9", FC_REST},
+            {0x049, "dim", FC_REST}, {0x111, "aug", FC_REST}, {0x0A1, "sus4", FC_REST}, {0x081, "pow", FC_POW}};
         uint32_t ok = 1;
         for (i = 0; i < NELEM(F); i++) {
             ok &= mol_face_of(F[i].m) == F[i].f;
@@ -102,7 +102,7 @@ int main(int argc, char **argv)
             for (k = 0; k < 6u; k++) { mol_life.hit = fm1_ms - 60u * k; if (fm1_ms % 3700u < 130u) fm1_ms += 200u; mol_life.quiet = fm1_ms; draws(1);
                 snprintf(nm, sizeof nm, "face-%s-%u", F[i].n, k); shot(nm); }
         }
-        bad += check("the asterisk: a face a kind of chord", ok);
+        bad += check("the asterisk: its own face, > < for a power chord alone", ok);
         idle_s(13000); shot("face-sleep");
         bad += check("  asleep after twelve quiet seconds", mol_face.f == FC_SLEEP);
         chord_last[0].n = 0; mol_life.quiet = fm1_ms; draws(2); shot("face-rest"); chord_last[0].n = 3;
