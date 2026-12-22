@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 hertzzz contributors */
-/* The time signature (SEQ > TEMPO KNOB 4, TIME): song_sig, one of SIG[] (params.c). Included by song_chain.c. The bar it makes
+/* The time signature (GLO > TEMPO KNOB 4, TIME): song_sig, one of SIG[] (params.c). Included by song_chain.c. The bar it makes
  * is the metronome's (a click a beat, an eighth in x/8, the first higher), the count-in's, STRUM's, CAPTURE's, a song's
  * rests' and the patterns': turned, every pattern that is whole bars long keeps as many bars, of the new length
  * (sig_set), as many as fit in NSTEP. A step stays what DIV says and BPM counts quarters. Steps past the new end are

@@ -487,10 +487,10 @@ static int strum_storage(void)
     up_params(&preset,values,defaults);
     bad+=check("retired high-cut preset values cannot enable strum or change its direction",
         !values[P_STRUM] && !values[P_STROKE] && values[P_E3]==23);
-    t->p[P_STRUM]=t->p[P_STROKE]=0;go_page(GR_CHORD);
-    while(lst.row<2u)turn(EN_K2,1);
+    t->p[P_STRUM]=t->p[P_STROKE]=0;t->p[P_CHRD]=CH_DIA3;lst.row=0;go_page(GR_CHORD);
+    while(lst.row<3u)turn(EN_K2,1);
     turn(EN_K1,4);turn(EN_K2,1);turn(EN_K1,2);
-    bad+=check("CHORD's list edits strum duration and stroke direction",t->p[P_STRUM]==4 && t->p[P_STROKE]==2);
+    bad+=check("PLAY (CHORD) edits strum duration and stroke direction",t->p[P_STRUM]==4 && t->p[P_STROKE]==2);
     return bad;
 }
 

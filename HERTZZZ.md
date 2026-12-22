@@ -26,15 +26,21 @@
 Custom firmware for the M-VAVE FM-1 (BRÜMA until 2026-12), based on [Melodee](https://github.com/keremimo/melodee)
 by Kerem Kilic (Ellic Studio) and Felucca by Leo Kuroshita (Hügelton Instruments). GPL-3.0-only, like them.
 
-What hertzzz adds (SCL > CHORD, CHRD):
+What hertzzz adds (SCL > PLAY, CHORD):
 
+- **The buttons' menus** (December 2026): a tap opens, the next tap the next page; held, the button's quick action.
+  SCL how the keys play (PLAY, SCL, LIST); ENV; LFO movement (MOTION too, once there is any); EDIT the sound (PRESETS,
+  EDIT 1, EDIT 2, VOICE); GLO the mix (MIXER, TEMPO); SAVE (PROJECT, USER); ARP, held ARP on / off; SEQ (NOTES, PATTERN,
+  PATTERNS, SONG); PLAY held, the metronome on / off. GLOBAL, SYSTEM and WEIGHTS are in HOME's menu.
+- **SCL > PLAY**: KNOB 1 NOTES, CHORD or STRUM, and under it that one's settings alone. SCL held: KNOB 3 the same.
+- `tools/web`: the firmware in a web page (`build.sh`, zig), its buttons, knobs, screen and sound, with guides.
 - **Power-on is a plain MIDI keyboard**: a key a note, inside and over MIDI, until CHORD or STRUM is turned on
   (`keys_plain`: CHORD, STRUM and HOLD start OFF whatever the settings, the BOOT project or the template hold).
 - **The chord keys choose in every mode** of CHORD but AUTO (`chord_mode_sel`): none held, DIA3 .. POW play their own
   chord; a type held replaces it, a seventh its seventh, 6 and 9 add.
 - **CHORD or STRUM, one at a time** (`gt_one`): turning one on turns the other off. STRUM keeps the scale of KEYS, SCALE
   or SCALE+ if CHORD was in one of them.
-- **Time signature** (SEQ > TEMPO KNOB 4, TIME; `meter.c`): 2/4 to 7/4, 5/8, 6/8, 7/8, 9/8, 12/8. The metronome, the
+- **Time signature** (GLO > TEMPO KNOB 4, TIME; `meter.c`): 2/4 to 7/4, 5/8, 6/8, 7/8, 9/8, 12/8. The metronome, the
   count-in, STRUM's patterns, CAPTURE and the song's bars follow it, and patterns of whole bars change length with it.
   Saved with the project. MIDI clock carries no signature: a DAW keeps its own.
 - **KEYS**: F3..B3 choose the chord (F3 6, F#3 DIM, G3 m7, G#3 MIN, A3 M7, A#3 MAJ, B3 9; MIN + MAJ sus4,
@@ -69,7 +75,7 @@ What hertzzz adds (SCL > CHORD, CHRD):
   the DAC); the played kits by physical modelling (membrane modes with pitch glide, beater click, snare wires,
   metal and noise cymbals) and a per-kit room of early reflections: FAIRFAX (60s kit, big live room), INDIE (dark,
   mid room), DEAD (damped, dry), CORVAIRE (vintage, long toms), GARAGE (cheap kit, small hard room).
-- **SCL > STRUM** (`guitar.c`, its neck `guitar_view.c`; a device setting, `gtr_set`): the keys as a guitar, on any
+- **SCL > PLAY, STRUM** (`guitar.c`, its neck `guitar_view.c`; a device setting, `gtr_set`): the keys as a guitar, on any
   track that is not a kit. F3..B3 choose the chord's type (as CHRD KEYS, or the track's SCALE keys), C4..B4 its root
   (pressed: fretted and struck, or the pattern starts), C5..F5 the six strings alone (low E to high E). The chord is
   fretted as a hand would on a real neck: the tuning and the capo, the bass on the root, four frets and four
@@ -101,7 +107,7 @@ What hertzzz adds (SCL > CHORD, CHRD):
   A b9 or b13 is left out (its key dark), a natural 11 over a major third and a 7th drops the third (G11 = G F A C).
   Four notes at most, chosen as a player would: root, top extension, 7th, third, the rest, the fifth last. KEYS and
   SCALE+ keep the 6 DIM m7 MIN M7 MAJ 9 layout. Names: m11, 13, maj13, M7#11, m(11), (#11), 13sus ...
-- **STRUM HUMAN** (SCL > CHORD, STRUM's last value): the chord rolled as a hand plays it, never twice the same:
+- **STRUM HUMAN** (SCL > PLAY, CHORD, STRUM's last value): the chord rolled as a hand plays it, never twice the same:
   most strokes over 14..42 ms, one in four nearly together; uneven gaps; DOWN now and then an upstroke; each press
   its own loudness, each string its own, the first struck and the top voice a little louder. No RAM: a one-byte seed
   per press in the strum's padding, the rest hashed from it (`chord.c`). Velocities go out over MIDI too.

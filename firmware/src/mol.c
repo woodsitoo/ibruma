@@ -699,7 +699,10 @@ static int mol_view(void)
     int full;
     uint32_t s, chord, down = fm1_in.notes, hit = mol_life.hit;
     mol_face = mol_face_now(t);
-    if ((ui.hot_t && (ui.hot_t > mol.hot || ui.hot_t >= 39u)) || mol.page != ui.page + 1u || mol.row != song.sel) {
+    static uint32_t panel_t;
+    uint32_t panel_was = panel_t;
+    panel_t = uis_t;                                    /* (a knob with no value of its own here: a list's row) */
+    if (panel_t != panel_was || (ui.hot_t && (ui.hot_t > mol.hot || ui.hot_t >= 39u)) || mol.page != ui.page + 1u || mol.row != song.sel) {
         mol.page = (uint8_t)(ui.page + 1u);
         mol.row = song.sel;
         mol.touch = fm1_ms;

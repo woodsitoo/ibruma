@@ -1235,13 +1235,13 @@ static void edit_param(uint32_t slot, int32_t steps)
         settings_save();
         return;
     }
-    if (pg->id[slot] == G_PLAYM) {
+    if (pg->id[slot] == G_PLAYM) {                      /* SCL > PLAY: a key plays NOTES, CHORD or STRUM */
         static uint8_t last[NTRK];
         if (TSEL->p[P_CHRD]) last[song.sel % NTRK] = (uint8_t)TSEL->p[P_CHRD];
         fm1_irq_off();
         gtr_set[GS_ON] = v == 2;
         TSEL->p[P_CHRD] = v == 1 ? (last[song.sel % NTRK] ? last[song.sel % NTRK] : CH_SCALE) : 0;
-        if (v == 2 && !gt_was) TSEL->p[P_CHRD] = CH_SCALE;
+        if (v == 2 && !gt_was) TSEL->p[P_CHRD] = last[song.sel % NTRK] ? last[song.sel % NTRK] : CH_SCALE;   /* (STRUM in its scale: gt_one) */
         fm1_irq_on();
         return;
     }

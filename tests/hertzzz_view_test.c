@@ -114,7 +114,7 @@ int main(int argc, char **argv)
     }
     /* STRUM */
     t->p[P_CHRD] = CH_OFF;
-    for (i = 0; i < NPAGES && !str_eq(PAGES[i].title, "STRUM"); i++) {}
+    for (i = 0; i < NPAGES && !str_eq(PAGES[i].title, "PLAY"); i++) {}
     ui.home = 0; ui.page = (uint8_t)i; gtr_set[GS_ON] = 0; ui.force = 1; draws(2); shot("strum-off");
     idle_s(9000);
     bad += check("STRUM off: its list stays", !mol.full);
@@ -140,7 +140,7 @@ int main(int argc, char **argv)
     }
     palette_set(0);
     {
-        static const uint16_t G[] = {GR_ADSR, GR_TRK, GR_SCALE, GR_ROLL, GR_ARP, GR_BROWSE, GR_PATS};
+        static const uint16_t G[] = {GR_ADSR, GR_TRK, GR_SCALE, GR_ROLL, GR_ARP, GR_BROWSE, GR_PATGRID};
         for (i = 0; i < NELEM(G); i++) { go_page(G[i]); ui.force = 1; draws(3); snprintf(nm, sizeof nm, "page-%u", i); shot(nm); }
     }
     {   /* the pages' pictures (ui_vis.c): when they come and go */
