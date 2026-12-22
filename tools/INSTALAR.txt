@@ -5,14 +5,6 @@ Con M-Flasher
 -------------
 1. Guarda tu proyecto y descomprime esta carpeta.
 2. Instala hertzzz.fwsc con M-Flasher, como siempre. No desconectes hasta que el FM-1 reinicie.
-3. Si al encender sale "Setup unfinished / Factory sounds missing": elige CONTINUE e instala
-   el MISMO archivo otra vez. El paquete ya lleva la letra y los sonidos de fábrica; la primera
-   instalación puede dejarlos pendientes si en esa zona había sonidos guardados de una versión vieja.
-
-Solo si el aviso sigue después de la segunda vez
-------------------------------------------------
-En la Terminal, dentro de esta carpeta, con el FM-1 encendido normal por USB:
-     pip3 install mido python-rtmidi
-     python3 fm1_resources.py hertzzz-res.bin
+3. Listo: con una sola instalación queda completo (la letra y los sonidos van dentro del firmware).
 
 Tus sonidos propios no se borran.
