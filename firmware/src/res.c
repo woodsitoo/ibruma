@@ -35,7 +35,8 @@ static int res_valid(void)
         return 0;
     return st_crc32(_mres_start, len) == h.crc;      /* the payload as the app reads it */
 }
-static void res_check(void) { res_ok = (uint8_t)res_valid(); }
+__attribute__((used, section(".mres"), aligned(4))) static const uint32_t res_word = 0x5A5A5448u;   /* (what is left in it) */
+static void res_check(void) { res_ok = (uint8_t)(res_valid() && *(const volatile uint32_t *)&res_word); }
 /* boot, after st_small_migrate (moved: every preset bank's current record is in the pool). Not installed: the old
  * copies of banks still here go, as begin erases them, since the update loader leaves a region that holds storage
  * records alone (ldr_res); the next install, from any host, writes it */

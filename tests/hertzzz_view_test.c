@@ -143,6 +143,37 @@ int main(int argc, char **argv)
         static const uint16_t G[] = {GR_ADSR, GR_TRK, GR_SCALE, GR_ROLL, GR_ARP, GR_BROWSE, GR_PATS};
         for (i = 0; i < NELEM(G); i++) { go_page(G[i]); ui.force = 1; draws(3); snprintf(nm, sizeof nm, "page-%u", i); shot(nm); }
     }
+    {   /* the pages' pictures (ui_vis.c): when they come and go */
+        uint32_t q, on = 1, drawn = 1;
+        static const char *const PG[] = {"TEMPO", "MIXER", "LFO", "EDIT 1", "PRESETS"};
+        gtr_set[GS_ON] = 0; ui.layer = 0; song.playing = 0; pop_close();
+        for (q = 0; q < NELEM(PG); q++) {
+            for (p = 0; p < NPAGES && !str_eq(PAGES[p].title, PG[q]); p++) {}
+            ui.home = 0; ui.page = (uint8_t)p; page_entered(); ui.force = 1; draws(2); on &= !vis.on;
+            fm1_ms += 6000u; draws(2); on &= vis.on;
+            drawn &= count_of(T_BG, 0, 30, 240, 240) < 50400u - 1500u;
+            turn(EN_K2, 1); draws(1); on &= !vis.on; pop_close();
+        }
+        bad += check("TEMPO MIXER LFO EDIT PRESETS: left alone a picture, a knob: the page", on && drawn);
+        for (p = 0; p < NPAGES && !str_eq(PAGES[p].title, "ARP"); p++) {}
+        t->p[P_AMODE] = 3; ui.page = (uint8_t)p; page_entered(); draws(2); fm1_ms += 700u;
+        song.sel = 0; song.grid = 0; t->p[P_CHRD] = CH_SCALE; draws(1); fm1_ms += 700u;
+        events_block(CTL);
+        input_on(t, 60, 100); input_on(t, 64, 100); for (q = 0; q < 40u; q++) events_block(CTL);
+        draws(2);
+        bad += check("ARP: played, the kalimba at once", vis.on && vis.kind == VI_ARP);
+        input_off(t, 60); input_off(t, 64); t->p[P_AMODE] = 0; events_block(CTL); draws(1);
+        bad += check("  its mode OFF: the page", !vis.on);
+        for (q = 0; q < PUNCH_NFX; q++) {               /* the FX layer: one for each effect, none like another */
+            static uint32_t seen[PUNCH_NFX]; uint32_t h = 2166136261u, j;
+            vis_punch((int32_t)q, (int32_t)q, 0, 210); 
+            for (i = 30u * 240u; i < 200u * 240u; i++) h = (h ^ host_screen[i]) * 16777619u;
+            for (j = 0; j < q; j++) drawn &= seen[j] != h;
+            seen[q] = h;
+        }
+        bad += check("FX layer: 27 effects, 27 pictures", drawn);
+        ui.home = 1; ui.force = 1; draws(2);
+    }
     printf("%s\n", bad ? "HERTZZZ VIEW TEST FAILED" : "hertzzz view test passed");
     return bad != 0;
 }

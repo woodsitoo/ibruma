@@ -48,9 +48,11 @@
 #error "MELODEE_OTA needs MELODEE_FLASH"
 #endif
 
-/* the resource region (res.c): data read in place at 0xEA020 (app.ld .mres), installed after an update */
-#define MELODEE_RES __attribute__((section(".mres"), aligned(4)))
-#define RES_OK() (res_ok != 0u)
+/* hertzzz: the type, the icons and the sounds are in the app itself (four synths' factory data gone: room for them), so
+ * an install is whole with the app alone and nothing asks for a second one. The resource region (res.c) stays, with a
+ * word in it, for the installers that write it and the editor's command */
+#define MELODEE_RES
+#define RES_OK() 1
 
 /* ------------------------------------------------------------- HAL --- */
 #include <stdint.h>

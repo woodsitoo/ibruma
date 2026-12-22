@@ -9,6 +9,13 @@
   8 bit mu-law (~27 KB a part, three parts at once); eight voices a part.
 - **MIDI out**: what the keys play, the strum, the arp, and what a pattern or a take plays by itself on tracks 1..4
   (`seq.c play_midi_on`) go out over USB, each track on its channel.
+- **Pictures** (`ui_vis.c`): a page left alone (3 to 5 s), or played, shows what it does as a thing: ARP a kalimba as a
+  DNA helix, the drum grid playing the kit from above, TEMPO a metronome, MIXER four speakers, FX the device of the
+  effect picked, PRESETS a record, LFO a pendulum, GRAIN its cloud. A knob or a button brings the page back. The FX layer,
+  held or locked, has one for each of its 27 effects, the keys as a strip under it. A picture takes at most half of the
+  main loop's time (`vis_draw`).
+- **One face**: Inter Tight. The pixel face and its setting are gone, and the type, the icons and the sounds live in the
+  app itself (the four synths' factory data made the room), so an install is whole at once: no "Factory sounds missing".
 - **UI SOUNDS** (SETTINGS, on by default; `click.c uis_render`): a tick a detent, a knock a button, at the DAC only (not in
   the USB audio), following MASTER (`tests/hertzzz_uisound_test.c`).
 - **Pages** (`ui_hz.c`, `mol.c`): lists with the row picked a band; NOTES a metro line, the drum grid towers; ENV, LFO,

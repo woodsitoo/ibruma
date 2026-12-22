@@ -22,6 +22,13 @@ static void list_capture(uint32_t c, const char *label, const char *val, const c
     lcap_opts = 0;
     lcap[c].on = label[0] || val[0];
 }
+/* the arp's modes in full where there is room for them (N_AMODE has five letters) */
+static void hz_arp_word(char *v, uint32_t n)
+{
+    static const char *const W[][2] = {{"dn", "down"}, {"updn", "up-down"}, {"rnd", "random"}, {"ord", "as played"}, {"albrt", "alberti"},
+        {"brokn", "broken"}, {"cscd", "cascade"}, {"galop", "gallop"}, {"laddr", "ladder"}, {"balld", "ballad"}};
+    for (uint32_t i = 0; i < NELEM(W); i++) if (str_eq(v, W[i][0])) { str_cpy(v, W[i][1], n); return; }
+}
 /* the page's four columns as they would be drawn: names in full and small, the unit joined; their hash */
 static uint32_t hz_cap(void)
 {
@@ -38,6 +45,7 @@ static uint32_t hz_cap(void)
         mol_low(lcap[c].label, w, sizeof lcap[c].label);
         pv_words("", lcap[c].val, str_eq(lcap[c].unit, lcap[c].label) ? "" : lcap[c].unit, w, v, u);
         if (binary_value(v) < 0 && v[0] != '[') mol_low(lcap[c].val, v, sizeof lcap[c].val);
+        if (!c && cur_page()->graph == GR_ARP && !ui.home) hz_arp_word(lcap[c].val, sizeof lcap[c].val);
         str_cpy(lcap[c].unit, u, sizeof lcap[c].unit);
         h = str_hash(str_hash(str_hash(h, lcap[c].label), lcap[c].val), u) + (uint32_t)(uint16_t)lcap[c].ratio * 7919u + lcap[c].vc;
     }

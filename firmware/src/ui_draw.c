@@ -1183,6 +1183,7 @@ static void menu_words(char *d, const char *s, uint32_t n);         /* ui_menu.c
 #include "ui_scales.c"                                  /* SCALES: a screen of its own */
 #include "ui_guide.c"                                   /* SCL > LIST (BRÜMA): the guide */
 #include "ui_designer.c"                                /* guided native sound creation */
+#include "ui_vis.c"                                     /* hertzzz: the pages' pictures */
 static int own_screen(void)                             /* a page drawn whole by its own code, no cards or footer */
 {
     uint32_t g = cur_page()->graph;
@@ -1198,6 +1199,7 @@ static void draw_page(void)
         page_entered();
     }
     cursor_fix();
+    if (!song_punch_on() && vis_view()) return;         /* (a page left alone or played: its picture) */
     if (song_punch_on()) {
         song_punch_draw();
         return;

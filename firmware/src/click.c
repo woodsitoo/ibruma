@@ -20,7 +20,8 @@ static struct { int32_t s, c, k, env, g; } clk;
 #define UIS_KNOCK_K 4199                     /* 900 Hz */
 static volatile uint8_t uis_req, uis_on = 1;
 static struct { int32_t s, c, k, env, nenv, dec, g, ng, rng; } uis;
-static void uis_ask(uint32_t what) { if (uis_on && uis_req < what) uis_req = (uint8_t)what; }   /* 1 a tick, 2 a knock */
+static volatile uint32_t uis_t;              /* fm1_ms of the panel's last touch (ui_vis.c: a page left alone) */
+static void uis_ask(uint32_t what) { uis_t = fm1_ms; if (uis_on && uis_req < what) uis_req = (uint8_t)what; }   /* 1 a tick, 2 a knock */
 static __attribute__((noinline)) void uis_render(int32_t *out, uint32_t n)
 {
     uint32_t i, q = uis_req;

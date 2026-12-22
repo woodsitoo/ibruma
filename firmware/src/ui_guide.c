@@ -384,7 +384,7 @@ static void guide_draw(void)
         cv_blit(0, 0);
     }
     sig = tab * 7u + row * 3001u + n * 40503u + (uint32_t)t->p[P_ROOT] * 31u + (uint32_t)t->p[P_SCALE] * 1031u +
-          ux.gen * 977u + ux.pal * 31u + (uint32_t)note_flats() * 7919u + ty_pixel() * 13u;
+          ux.gen * 977u + ux.pal * 31u + (uint32_t)note_flats() * 7919u;
     {
         int32_t r;
         uint32_t mm;

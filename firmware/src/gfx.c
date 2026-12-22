@@ -34,17 +34,14 @@ typedef struct { const char *label; } kc_t;
 #include "ui_palettes.h"
 #include "ui_keycaps.h"                 /* KC_*: the keycaps' / badges' labels (tools/gen_aa_keycaps.py) */
 #define ELLIPSIS '\x85'                 /* the ellipsis glyph (every face's extras) */
-/* the type's roles (docs/design/README.md "Large type"): Rubik, or Melodee Pixel as Settings > FONT says (ui.c
- * ty_pixel). A role's two faces share its line height and baseline, so a layout holds in both; widths differ (a
- * layout fits the wider) */
+/* the type's roles (docs/design/README.md "Large type"): Inter Tight, hertzzz's one face */
 #ifndef RES_OK
 #define RES_OK() 1                               /* melodee.c: the resource region (res.c) is installed */
 #endif
-static uint32_t ty_pixel(void);
-#define TY_LB (ty_pixel() ? &AP_LB : &AF_LB)  /* labels, units, chips, tags: 16 px, pixel 2 x */
-#define TY_TX (ty_pixel() ? &AP_TX : &AF_TX)  /* names, rows, the header, text: 20 px, pixel 2 x */
-#define TY_VL (ty_pixel() ? &AP_VL : &AF_VL)  /* values: 28 px, pixel 3 x */
-#define TY_HR (ty_pixel() ? &AP_HR : &AF_HR)  /* the hero (the chord, a sound's name alone): 48 px, pixel 5 x */
+#define TY_LB (&AF_LB)                  /* labels, units, chips, tags: 16 px */
+#define TY_TX (&AF_TX)                  /* names, rows, the header, text: 20 px */
+#define TY_VL (&AF_VL)                  /* values: 28 px */
+#define TY_HR (&AF_HR)                  /* the hero (the chord, a sound's name alone): 48 px */
 
 /* host tests hook in here (layout lint, draw cost); nothing in the firmware */
 #ifndef GFX_HOOK_TEXT
@@ -986,40 +983,6 @@ static void cv_alpha_hc(int32_t x, int32_t y, uint32_t w, uint32_t h, const uint
     GFX_HOOK_PIXELS(w * h);
 }
 
-/* a Melodee Pixel glyph: w x h font pixels, 1 bit each (MSB first, rows back to back), each s x s canvas pixels at
- * (x, y); ink c (byte-swapped; cv_over: over the canvas) */
-static void cv_pix(int32_t x, int32_t y, uint32_t w, uint32_t h, uint32_t s, const uint8_t *d, uint16_t c)
-{
-    uint32_t k = 0, gx, gy, j;
-    y += cv_oy;
-    for (gy = 0; gy < h; gy++) {
-        for (gx = 0; gx < w; ) {
-            uint32_t n = 0;
-            while (gx + n < w && ((d[(k + n) >> 3] >> (7u - ((k + n) & 7u))) & 1u))
-                n++;
-            if (!n) {
-                gx++;
-                k++;
-                continue;
-            }
-            for (j = 0; j < s; j++) {                    /* the run, s rows of n * s pixels */
-                int32_t py = y + (int32_t)(gy * s + j), px = x + (int32_t)(gx * s), e = px + (int32_t)(n * s);
-                uint16_t *row;
-                if (py < cv_cy0 || py >= cv_cy1 || (uint32_t)py < cv_top || (uint32_t)py >= cv_top+cv_rows)
-                    continue;
-                row = cv_px + ((uint32_t)py-cv_top) * cv_w;
-                if (px < 0) px = 0;
-                if (e > (int32_t)cv_w) e = (int32_t)cv_w;
-                for (; px < e; px++)
-                    row[px] = cv_over ? cv_over_px(row[px], 15u) : c;
-            }
-            gx += n;
-            k += n;
-        }
-    }
-    GFX_HOOK_PIXELS(w * h * s * s);
-}
-
 /* ------------------------------------------------------------- text --- */
 /* the glyph number of ch in f, -1 = not in the face */
 static int32_t glyph_at(const aafont_t *f, uint32_t ch)
@@ -1055,7 +1018,7 @@ static int32_t kern(const aafont_t *f, uint32_t a, uint32_t b)       /* 1/16 px 
     return (f->km[(l - 1u) * f->nkr + r - 1u] * (int32_t)f->ks + 128) >> 8;   /* (rounded) */
 }
 
-static int32_t gadv(const aafont_t *f, const aag_t *g) { return f->px ? g->adv * f->px : g->adv; }   /* 1/16 px */
+static int32_t gadv(const aafont_t *f, const aag_t *g) { (void)f; return g->adv; }   /* 1/16 px */
 static uint32_t fold(const aafont_t *f, uint32_t c)
 {
     return c >= 'a' && c <= 'z' && f->last < 'a' && glyph_at(f, c) < 0 ? c - 32u : c;
@@ -1117,21 +1080,6 @@ static int32_t cv_text_flags(int32_t x, int32_t y, const aafont_t *f, const char
         if (prev)
             pen += kern(f, prev, c);
         g = &f->g[glyph(f, c)];
-        if (f->px) {                                 /* a pixel face: whole pixels, at the rounded pen */
-            pos = (pen + 8) & ~15;
-            if (g->bw) {
-                int32_t gx = x + (pos >> 4) + g->bx * f->px, gy = y + f->asc - 9 * f->px + g->by * f->px;
-                cv_pix(gx, gy, g->bw, g->bh, f->px, f->data + g->off, rv[15]);
-                if (gx < x0) x0 = gx;
-                if (gy < y0) y0 = gy;
-                if (gx + g->bw * f->px > x1) x1 = gx + g->bw * f->px;
-                if (gy + g->bh * f->px > y1) y1 = gy + g->bh * f->px;
-            }
-            err = 0;
-            pen += gadv(f, g);
-            prev = c;
-            continue;
-        }
         if (f->psh && g[1].off != g->off) {
             pos = pen - (pen & (step - 1));          /* the phase position at or left of the pen */
             d0 = pos - pen - err;                    /* .. and the one right of it: which keeps the gap truer */
