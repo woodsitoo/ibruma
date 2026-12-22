@@ -834,7 +834,7 @@ static __attribute__((noinline)) uint32_t track_render_audio(track_t *t, int32_t
             AP_START(env_start);
             env = env_tick(t, v);
             if (e->ownenv && v->active) {               /* the engine's envelopes (FM6): they end the voice */
-                if (e->done(t, v)) {                    /* its last block, faded out (the engine's state goes on */
+                if (HZ_SYNTHS && e->done(t, v)) {                    /* its last block, faded out (the engine's state goes on */
                     v->active = v->gate = 0;            /* one more block, as Dexed's) */
                     v->stage = 0;
                     v->env = 0;
