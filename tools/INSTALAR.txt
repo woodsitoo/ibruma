@@ -1,22 +1,18 @@
-hertzzz*: instalar con los sonidos de fábrica
-============================================
+hertzzz*: instalar
+==================
 
-M-Flasher solo escribe el programa. Los sonidos de fábrica (Soft Piano, la fuente, etc.)
-viven en otra zona de la memoria: si sale "Setup unfinished / Factory sounds missing",
-falta escribirla. Así se instala todo:
+Con M-Flasher
+-------------
+1. Guarda tu proyecto y descomprime esta carpeta.
+2. Instala hertzzz.fwsc con M-Flasher, como siempre. No desconectes hasta que el FM-1 reinicie.
+3. Si al encender sale "Setup unfinished / Factory sounds missing": elige CONTINUE e instala
+   el MISMO archivo otra vez. El paquete ya lleva la letra y los sonidos de fábrica; la primera
+   instalación puede dejarlos pendientes si en esa zona había sonidos guardados de una versión vieja.
 
-1. Una sola vez, en la Terminal:
+Solo si el aviso sigue después de la segunda vez
+------------------------------------------------
+En la Terminal, dentro de esta carpeta, con el FM-1 encendido normal por USB:
      pip3 install mido python-rtmidi
-
-2. Conecta el FM-1 por USB, encendido normal (con BRÜMA o hertzzz ya instalado).
-
-3. En la Terminal, dentro de esta carpeta:
-     python3 fm1_install.py hertzzz.fwsc
-
-   Instala el programa por USB MIDI y después escribe hertzzz-res.bin (los sonidos).
-
-Solo los sonidos (si el programa ya está y solo sale el aviso):
      python3 fm1_resources.py hertzzz-res.bin
 
-Antes: detén la reproducción y apaga el Bluetooth del FM-1.
 Tus sonidos propios no se borran.
