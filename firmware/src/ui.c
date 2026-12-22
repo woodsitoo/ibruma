@@ -225,7 +225,7 @@ static struct {
     int16_t roll_bpm;            /* the BPM last drawn */
 } ui;
 
-static int designer_on(void) { return ui.designer_mode != 0; }
+static int designer_on(void) { return HZ_SYNTHS && ui.designer_mode != 0; }
 static void designer_open(void);
 static void designer_draw(void);
 static int designer_screen(void);
@@ -1056,10 +1056,12 @@ static void apply_preset_to(track_t *t, uint32_t pi)
     t->p[P_REL] = pr->env[3];
     t->p[P_ED_FLT] = pr->fenv;
     t->p[P_VOICE] = pr->mono ? V_LEGATO : V_POLY;   /* mono presets keep the legato feel */
+#if HZ_SYNTHS
     if(t->eng_req==ENGI_PROPHET)p5_preset_loaded(t,pi);
     cz_factory_loaded(t);
     cz_track_accept(t);
     fm6_track_loaded(t);                              /* FM6: the preset's patch */
+#endif
     load_end(t);
 }
 
@@ -1078,6 +1080,19 @@ static void engine_load_of(track_t *t, uint32_t ei, uint32_t pi)
     apply_preset_to(t, pi);
     fm1_irq_on();
     load_end(t);
+}
+/* hertzzz: a track whose stored sound was one of the synths that are gone (a project, a section of a song, a pattern's
+ * sound) plays its own power-on sound instead of silence. The stored record itself is not touched */
+static void hz_sound(void)
+{
+    uint32_t k;
+    for (k = 0; k < NPART; k++)
+        if (hz_retired(trk[k].eng_req)) {
+            undo_depth++;
+            engine_load_of(&trk[k], TRK_DEF[k][0], TRK_DEF[k][1]);
+            undo_depth--;
+            ui.force = 1;
+        }
 }
 /* the engine's defaults and its first preset (PROPHET: Sequential's first factory program, not INIT) */
 static void set_engine_of(track_t *t, uint32_t ei) { engine_load_of(t, ei, ei % NENGINES == ENGI_PROPHET ? 1u : 0u); }

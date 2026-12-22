@@ -27,14 +27,18 @@ static const char *const PRESET_CAT[NENGINES] = {
     [5] = "PLBF",                                       /* VOICE: CHOIR AAH, VOX LEAD, WOW BASS, WHISPER */
     [11] = "FFFF",                                      /* NOISE */
 #endif
+#if HZ_SYNTHS
     [3] = "OLBBBBBBLLLLLLLLPSPPGGKKUUERFFFF",          /* SID */
+#endif
     [10] = "DDDDDDDDDDDDDD",                            /* DRUM: the kits (808, 909, SID, SID DIGI, CR78, FM; BRÜMA's 8) */
-    [8] = "PKPPFFFEFUPP",                               /* GRAIN (BRÜMA): petal, ahh, birds, drops .. */
+    [8] = "PKPPFFFEFUPPKKLLPPUUELBB",                               /* GRAIN (BRÜMA): petal, ahh, birds, drops .. */
+#if HZ_SYNTHS
     [12] = "KEBRPEGUKRBEEKGSPLUEWEBEKWKBUEPPEPPKKO",    /* FM6: F1..F24, BRÜMA's 13, INIT VOICE */
     [ENGI_CZ] = "ORRRSSSSSUUUBBBBURWSWWWWUKKKKKKKKGGGGGPPPEEEEEDEESSULLLLFDDDEFFFF",   /* INIT TONE, Casio's 64 */
     [ENGI_PROPHET] =                                    /* INIT, Sequential's 200 */
         "OOOKBPROOOGKLPWPOLOUUBEOEGFPOOBOEOOODDDEOOGKSGBPEPPLBROOOOPOKPKOFOSOOEPRODFLFOOEOULWOPBOLOPKFORGLPOBULROOSKOO"
         "PSBUEFDEEEWEUOUEOOOOSERPUOBOOOBOFLGUGRLOOOBUFOOFEUFORSKKWKLGLGGKROGBGLKSLOOFOFOFLUUEFFEOFEPF",
+#endif
 };
 static uint32_t cat_of_engine(uint32_t e) { return e == ENGI_DRUM ? CAT_DRUM : e == 11u ? CAT_FX : CAT_OTHER; }
 static uint32_t preset_cat(uint32_t e, uint32_t k)           /* factory preset k of engine e */
@@ -269,7 +273,7 @@ _Static_assert(FM6_NFACTORY + FM6_NROM == 24u, "engines.c TRK_SOFT_PIANO counts 
 static int bruma_lib(uint32_t e, uint32_t k)
 {
     if (!BRUMA_LIB || e == ENGI_DRUM || e == 8u) return 1;   /* (the kits, GRAIN's sounds) */
-    return e == ENGI_FM6 && k == FM6_NFACTORY + FM6_NROM + FM6_BRUMA_SOFT_PIANO;
+    return HZ_SYNTHS && e == ENGI_FM6 && k == FM6_NFACTORY + FM6_NROM + FM6_BRUMA_SOFT_PIANO;
 }
 
 /* one pass over the list LIST keeps: *total its length; the place of entry (ws, wk) (total: not in it); entry n in

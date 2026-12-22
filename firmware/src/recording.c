@@ -383,6 +383,7 @@ static void recording_off(track_t *t, uint32_t note)
         (live_held[trk_index(t)][note >> 5] & (1u << (note & 31u)))) return;
     for (uint32_t k = 0; k < t->seq_n; k++) if (t->seq_notes[k] == note) return;
     trk_note_off(t, note);
+    play_midi_off(t, note);
 }
 /* Reference counts keep overlapping same-pitch releases constant-time even
  * when a dense take is snapped to one boundary. */
@@ -841,6 +842,7 @@ static void recording_fire(track_t *t, uint32_t i, uint32_t period, uint32_t lat
     uint32_t gate = recording_gate(r, period);
     drum_event_pitch=r->pitch; drum_event_length=recorded_gate(r)?gate:0;
     trk_note_on(t, recorded_note(r), r->vel);
+    play_midi_on(t, recorded_note(r), r->vel);
     chord_auto_observe(t, recorded_note(r));
     drum_event_pitch=0; drum_event_length=0;
     uint32_t was = recording_sounding(i), remaining = gate > late ? gate - late : 0u;

@@ -133,15 +133,15 @@ static uint32_t voice_units(const track_t *t)
 {
     const engine_t *e = ENGINES[t->engine];
     /* GLO > WEIGHTS: the player's points per voice replace the built-in rule; AUTO (0) keeps it. */
-    int k = e == &ENG_P5_TEST ? 0 : e == &ENG_CZ ? 1 : e == &ENG_FM6 ? 2 : e == &ENG_SID ? 3 : e == &ENG_DRUM ? 4 : -1;
+    int k = (HZ_SYNTHS && e == &ENG_P5_TEST) ? 0 : (HZ_SYNTHS && e == &ENG_CZ) ? 1 : (HZ_SYNTHS && e == &ENG_FM6) ? 2 : (HZ_SYNTHS && e == &ENG_SID) ? 3 : e == &ENG_DRUM ? 4 : -1;
     if (k >= 0 && settings_vpoints[k] > 0)
         return (uint32_t)settings_vpoints[k];
 #if MELODEE_ADMISSION
-    if(e==&ENG_P5_TEST){
+    if((HZ_SYNTHS && e == &ENG_P5_TEST)){
         return voice_p5_parts()>1u?4u:3u;
     }
-    if(e==&ENG_CZ)return 3u;
-    if(e==&ENG_FM6 || e==&ENG_SID || e==&ENG_DRUM)return 2u;
+    if((HZ_SYNTHS && e == &ENG_CZ))return 3u;
+    if((HZ_SYNTHS && e == &ENG_FM6) || (HZ_SYNTHS && e == &ENG_SID) || e==&ENG_DRUM)return 2u;
 #endif
     return e->units ? e->units(t) : trk_nvoice(t) > NPOLY ? 1u : 2u;
 }
@@ -493,7 +493,7 @@ static void mono_push(track_t *t, uint32_t note)       /* the latest key on top 
 }
 
 /* SID's MODEL C64 in POLY: the keys held (the mono stack) are the chord its one voice arpeggiates (eng_sid.c) */
-static int trk_chord(const track_t *t) { return ENGINES[t->engine] == &ENG_SID && sid_chord(t); }
+static int trk_chord(const track_t *t) { return (HZ_SYNTHS && ENGINES[t->engine] == &ENG_SID) && sid_chord(t); }
 
 static void trk_note_on_work(track_t *t, uint32_t note, uint32_t vel)
 {
@@ -608,8 +608,10 @@ static void trk_note_off(track_t *t, uint32_t note)
     if (!midi_track_only(t)) trk_note_off_raw(t, note);
 }
 
+static void play_midi_all_off(track_t *t);           /* seq.c */
 static void trk_all_off(track_t *t)
 {
+    play_midi_all_off(t);
     midi_track_all_off(t);
     midi_insert_cancel((uint32_t)(t - trk));
     memset(midi_insert.held[t-trk], 0, sizeof midi_insert.held[0]);
@@ -755,18 +757,18 @@ static void engine_batch_kernel(const void *data,int32_t *pcm)
     for(uint32_t k=0;k<8u;k++)params[P_E0+k]=j->engine_params[k];
     for(uint32_t k=0;k<DV_NLANE;k++)params[P_LN0+k]=j->lane_params[k];
     if(j->engine==&ENG_DRUM){dr_scratch_t scratch;drum_render_into(j->track,j->voice,pcm,j->n,&j->modulation,&scratch,params);}
-    else if(j->engine==&ENG_SID)sid_render_into(j->track,j->voice,pcm,j->n,&j->modulation,params);
+    else if((HZ_SYNTHS && j->engine == &ENG_SID))sid_render_into(j->track,j->voice,pcm,j->n,&j->modulation,params);
     else j->engine->render(j->track,j->voice,pcm,j->n,&j->modulation);
 }
 
 static inline void engine_join(void) {}
 static void engine_render(track_t *t,voice_t *v,const engine_t *e,int32_t *out,uint32_t n,const vmod_t *m)
 {
-    if(audio_batch_active && (e==&ENG_CZ || e==&ENG_SID || e==&ENG_DRUM)){
+    if(audio_batch_active && ((HZ_SYNTHS && e == &ENG_CZ) || (HZ_SYNTHS && e == &ENG_SID) || e==&ENG_DRUM)){
         engine_batch_t j;j.track=t;j.voice=v;j.engine=e;j.modulation=*m;j.n=n;
         for(uint32_t k=0;k<8u;k++)j.engine_params[k]=t->p[P_E0+k];
         for(uint32_t k=0;k<DV_NLANE;k++)j.lane_params[k]=t->p[P_LN0+k];
-        audio_batch_push(engine_batch_kernel,&j,sizeof j,out,n,e==&ENG_CZ?AP_CZ:e==&ENG_SID||drum_issid(t)?AP_SID:drum_is909(t)?AP_909:drum_isfm(t)?AP_FM6:AP_808);return;
+        audio_batch_push(engine_batch_kernel,&j,sizeof j,out,n,(HZ_SYNTHS && e == &ENG_CZ)?AP_CZ:(HZ_SYNTHS && e == &ENG_SID)||drum_issid(t)?AP_SID:drum_is909(t)?AP_909:drum_isfm(t)?AP_FM6:AP_808);return;
     }
     e->render(t,v,out,n,m);
 }
@@ -845,7 +847,7 @@ static __attribute__((noinline)) uint32_t track_render_audio(track_t *t, int32_t
             if (e->amp)                                 /* the engine's own amplitude curve */
                 env = e->amp(t, v, env);
             m.envq15 = e->ownenv ? 0 : env;
-            if (e == &ENG_SID)                          /* the chip's envelope counter (ENV3): ENV DEST, the matrix */
+            if ((HZ_SYNTHS && e == &ENG_SID))                          /* the chip's envelope counter (ENV3): ENV DEST, the matrix */
                 m.envq15 = sid_env_q15(t, v);
             m.amp1 = e->ownenv ? env : mulq15(env, v->vel * 258);
             if (p[P_LD_AMP])
@@ -875,9 +877,9 @@ static __attribute__((noinline)) uint32_t track_render_audio(track_t *t, int32_t
         if (v->vel > 110)                               /* accent opens the filter with the env */
             m.cutoff += (m.envq15 * 24) >> 7;
         m.shape = (64 << 8) + ((lfo * p[P_LD_SHP]) >> 7) + ((m.envq15 * p[P_ED_SHP]) >> 7);
-        if ((MELODEE_LEGACY_EXTRAS && e == ENGINES[2]) || e == &ENG_CZ)   /* native DCA remains the matrix's ENV source */
+        if ((MELODEE_LEGACY_EXTRAS && e == ENGINES[2]) || (HZ_SYNTHS && e == &ENG_CZ))   /* native DCA remains the matrix's ENV source */
             m.envq15 = phase_env_source(t, v);
-        if(e==&ENG_P5_TEST)m.envq15=p5_env_source(t,v);
+        if((HZ_SYNTHS && e == &ENG_P5_TEST))m.envq15=p5_env_source(t,v);
         if (mod.on){
             AP_START(mod_start);mod_voice(t,v,&m,m.fine);AP_END(AP_MODULATION,mod_start);
         }

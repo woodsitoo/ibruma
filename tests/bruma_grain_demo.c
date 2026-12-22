@@ -77,9 +77,9 @@ int main(int argc, char **argv)
         while (P->made < GB_LEN && blocks < 5000u) { grain_block(T); blocks++; }
         double ms = (double)(clock() - c0) * 1000.0 / CLOCKS_PER_SEC;
         for (i = 0; i < GB_LEN; i++) {
-            uint32_t a = (uint32_t)(P->src[i] < 0 ? -P->src[i] : P->src[i]);
+            uint32_t a = (uint32_t)(GB_DEC[P->src[i]] < 0 ? -GB_DEC[P->src[i]] : GB_DEC[P->src[i]]);
             if (a > pk) pk = a;
-            r2 += (double)P->src[i] * P->src[i];
+            r2 += (double)GB_DEC[P->src[i]] * GB_DEC[P->src[i]];
         }
         double pkdb = 20.0 * log10(pk / 32768.0 + 1e-9), rdb = 10.0 * log10(r2 / GB_LEN / (32768.0 * 32768.0) + 1e-12);
         int ok = P->made == GB_LEN && blocks * CTL * 1000u / FS < 500u && pkdb < -0.3 && pkdb > -12.0 && rdb > -32.0;
@@ -90,7 +90,7 @@ int main(int argc, char **argv)
             char nm[32];
             snprintf(nm, sizeof nm, "src_%s", GB_SRC_NAMES[s]);
             FILE *w = wopen(dir, nm);
-            for (i = 0; w && i < GB_LEN; i++) { wav_put(w, P->src[i], P->src[i]); wav_put(w, P->src[i], P->src[i]); }
+            for (i = 0; w && i < GB_LEN; i++) { wav_put(w, GB_DEC[P->src[i]], GB_DEC[P->src[i]]); wav_put(w, GB_DEC[P->src[i]], GB_DEC[P->src[i]]); }
             wclose(w);
         }
     }

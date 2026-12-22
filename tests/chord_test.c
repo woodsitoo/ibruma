@@ -488,8 +488,9 @@ static int strum_storage(void)
     bad+=check("retired high-cut preset values cannot enable strum or change its direction",
         !values[P_STRUM] && !values[P_STROKE] && values[P_E3]==23);
     t->p[P_STRUM]=t->p[P_STROKE]=0;go_page(GR_CHORD);
-    turn(EN_K3,4);turn(EN_K4,2);
-    bad+=check("CHORD knobs 3 and 4 edit strum duration and stroke direction",t->p[P_STRUM]==4 && t->p[P_STROKE]==2);
+    while(lst.row<2u)turn(EN_K2,1);
+    turn(EN_K1,4);turn(EN_K2,1);turn(EN_K1,2);
+    bad+=check("CHORD's list edits strum duration and stroke direction",t->p[P_STRUM]==4 && t->p[P_STROKE]==2);
     return bad;
 }
 

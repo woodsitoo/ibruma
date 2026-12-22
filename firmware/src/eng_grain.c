@@ -5,7 +5,7 @@
  * electronic, bright, optimistic, a little nostalgic. Felucca's GRAIN (retired by Melodee with the SAMPLE sets it
  * read) gave the grain core: the Hann window, the grain pool shared by a part's voices, POS SIZE DENS PTCH SPRD
  * RAND TONE as it had them. What is new: no samples in flash. SRC picks a recipe and the part synthesizes its 1.2 s
- * source into its own RAM (engines.c eng_state, from the pool: ~53 KB a part), GB_CHUNK samples per block in the
+ * source into its own RAM (engines.c eng_state, from the pool: 8 bit mu-law, ~27 KB a part, so three fit at once), GB_CHUNK samples per block in the
  * block hook (the first grains can start as soon as the start of the source is there: a sound is whole in ~0.4 s).
  *
  * The sources (22050 Hz, mono, 16 bit), all synthesized here, none recorded:
@@ -17,6 +17,14 @@
  *   WIND   noise through a band-pass that wanders, in gusts
  *   SEEDS  a kalimba tune (C5 E5 G5 A5 D6 G5 E5 C6): sine tines with their bright overtone and a click
  *   HALO   a Cmaj9 pad (C4 E4 G4 B4 D5), each note two detuned soft voices, swelling in
+ * hertzzz's own, for close, sweet, slightly worn R&B and bedroom pop. A note on them starts with the attack as grown
+ * (one long grain from the top), then goes on in grains round POS, so it sounds played and still holds:
+ *   TINE   an electric piano (C4): a tine under a bar, warm, with its bark on the way in
+ *   CHOP   a sung "eh-oh" (C4) that scoops up to its note: the pitched vocal chop
+ *   TAPE   three detuned saws (C4) behind a dull tape, with its wow and a little hiss
+ *   NYLON  a plucked nylon string (C4)
+ *   BELL   a sweet two-operator bell (C5)
+ *   SUB    a round bass (C2): a sine pressed into a soft saturation
  * A note plays its grains at its pitch against the source's (C: as recorded); the unpitched ones: a speed.
  *
  * Grains: GB_NG a part, shared by its voices (each holds GB_NG / sounding voices, at least 2), GB_POLY voices (a
@@ -29,13 +37,15 @@
 #define GB_RATE 22050u
 #define GB_LEN 26460u                      /* 1.2 s */
 #define GB_CHUNK 48u                       /* source samples grown a block (all of it in ~0.4 s; light on the audio path) */
-#define GB_POLY 4
+#define GB_POLY 8                          /* (a six-string strum, a five-note chord over what still rings) */
 #define GB_NG 24
 #define GB_STEP_MAX (2u << 16)
 #define GB_LOAD_MAX (16u << 16)
-#define GB_NSRC 8u
-static const char *const GB_SRC_NAMES[GB_NSRC] = {"PETAL", "AHH", "BIRDS", "DROPS", "GLASS", "WIND", "SEEDS", "HALO"};
-static const uint8_t GB_ROOT[GB_NSRC] = {72, 60, 72, 72, 84, 72, 72, 60};   /* the note that plays it as grown */
+#define GB_NSRC 14u
+#define GB_KEYS 8u                         /* the sources from here on are struck: a note starts with their attack */
+static const char *const GB_SRC_NAMES[GB_NSRC] = {"PETAL", "AHH", "BIRDS", "DROPS", "GLASS", "WIND", "SEEDS", "HALO",
+                                                   "TINE", "CHOP", "TAPE", "NYLON", "BELL", "SUB"};
+static const uint8_t GB_ROOT[GB_NSRC] = {72, 60, 72, 72, 84, 72, 72, 60, 60, 60, 60, 60, 72, 36};   /* the note that plays it as grown */
 
 /* sin^2(pi i / 256), Q15: the grain window (Felucca's) */
 static const int16_t GB_HANN[257] = {
@@ -65,7 +75,7 @@ typedef struct {
     int32_t frac;                          /* Q16 between a and b */
     uint32_t step, wph, winc, left;
     int32_t gain;
-    uint8_t owner, rev;
+    uint8_t owner, rev, first;             /* first: a struck source's attack, level until its last quarter */
 } gb_grain_t;
 
 typedef struct {                           /* a recipe's running state while it grows */
@@ -76,7 +86,7 @@ typedef struct {                           /* a recipe's running state while it 
 } gb_gen_t;
 
 typedef struct {
-    int16_t src[GB_LEN];
+    uint8_t src[GB_LEN];                   /* mu-law (gb_ulaw, GB_DEC) */
     gb_grain_t g[GB_NG];
     gb_gen_t gen;
     uint32_t made;                         /* source samples grown */
@@ -84,6 +94,22 @@ typedef struct {
     uint8_t which;                         /* SRC + 1 grown (or growing), 0 = none */
 } gb_part_t;
 static gb_part_t *gb_part_of(const track_t *t);    /* engines.c eng_state */
+static int16_t GB_DEC[256];                /* mu-law to 16 bit, made with the first source */
+static void gb_dec_init(void)
+{
+    for (uint32_t c = 0; c < 256u; c++) {
+        int32_t m = ((((int32_t)c & 15) << 3) + 132) << ((c >> 4) & 7u);
+        GB_DEC[c] = (int16_t)(c & 128u ? 132 - m : m - 132);
+    }
+}
+static uint8_t gb_ulaw(int32_t x)
+{
+    uint32_t s = x < 0 ? 128u : 0u, e = 7u;
+    uint32_t m = (uint32_t)(x < 0 ? -x : x);
+    m = (m > 32635u ? 32635u : m) + 132u;
+    while (e && !(m >> (e + 7u))) e--;
+    return (uint8_t)(s | e << 4 | ((m >> (e + 3u)) & 15u));
+}
 
 /* ---- the recipes */
 #define GB_INC(hz) ((uint32_t)((float)(hz) * (4294967296.0f / (float)GB_RATE)))
@@ -119,6 +145,84 @@ static const float GB_SEEDS_F[8] = {523.25f, 659.26f, 783.99f, 880.0f, 1174.66f,
 /* HALO: Cmaj9 */
 static const float GB_HALO_F[5] = {261.63f, 329.63f, 392.0f, 493.88f, 587.33f};
 
+/* TINE, NYLON: partials that ring down, level and decay a partial */
+static const float GB_NYL_A[8] = {0.62f, 0.34f, 0.17f, 0.11f, 0.05f, 0.035f, 0.02f, 0.012f};
+static const float GB_NYL_D[8] = {0.99994f, 0.99990f, 0.99984f, 0.99976f, 0.99966f, 0.99954f, 0.99940f, 0.99920f};
+/* CHOP: the formants of "eh" and of "oh", their widths and levels */
+static const float GB_CHOP_F[2][3] = {{560.0f, 1840.0f, 2550.0f}, {500.0f, 900.0f, 2450.0f}};
+static const float GB_CHOP_W[3] = {110.0f, 150.0f, 240.0f}, GB_CHOP_L[3] = {1.0f, 0.55f, 0.22f};
+static inline float gb_soft(float x) { return x > 1.5f ? 1.0f : x < -1.5f ? -1.0f : x - x * x * x * (4.0f / 27.0f); }
+static const uint32_t GB_PERIOD[GB_NSRC - 8u] = {21576u, 21576u, 21576u, 21576u, 10788u, 86299u};   /* source samples, Q8 */
+static float gb_struck(gb_gen_t *G, uint32_t src, uint32_t i, float t)
+{
+    float s = 0.0f, e;
+    uint32_t k;
+    switch (src) {
+    case 8: {                                       /* TINE */
+        G->env[0] *= 0.999955f; G->env[1] *= 0.99982f; G->env[2] *= 0.9988f;
+        e = gb_sin(GB_INC(261.63f) * i) * (0.35f + 1.5f * G->env[1]);         /* the bar over the tine: 1:1 FM */
+        s = G->env[0] * gb_sin(GB_INC(261.63f) * i + (uint32_t)(int32_t)(e * 683565275.0f));
+        s += 0.10f * G->env[1] * gb_sin(GB_INC(523.9f) * i) + 0.10f * G->env[2] * gb_sin(GB_INC(3663.0f) * i);
+        s = 0.80f * gb_soft(s * 1.15f) * (i < 30u ? (float)i / 30.0f : 1.0f);
+        break;
+    }
+    case 9: {                                       /* CHOP */
+        float f0 = 261.63f * (t < 0.09f ? 0.84f + 0.16f * t / 0.09f : 1.0f + 0.006f * (t > 0.35f ? 1.0f : 0.0f) * gb_sin(GB_INC(5.6f) * i));
+        float v = t < 0.16f ? 0.0f : t > 0.42f ? 1.0f : (t - 0.16f) / 0.26f;
+        if (i % 64u == 0u)
+            for (k = 0; k < 8u; k++) {              /* harmonics 1..8 under the moving formants */
+                float f = f0 * (float)(k + 1u), a = 0.0f;
+                for (uint32_t m = 0; m < 3u; m++) {
+                    float d = (f - (GB_CHOP_F[0][m] + (GB_CHOP_F[1][m] - GB_CHOP_F[0][m]) * v)) / GB_CHOP_W[m];
+                    a += GB_CHOP_L[m] / (1.0f + d * d * 0.35f);
+                }
+                G->env[k] = a * (k ? 0.50f : 0.62f);
+            }
+        G->ph[0] += (uint32_t)(f0 * (4294967296.0f / (float)GB_RATE));
+        for (k = 0; k < 8u; k++) s += G->env[k] * gb_sin(G->ph[0] * (k + 1u));
+        G->y1 += 0.45f * (gb_noise(G) - G->y1);
+        s = 0.62f * gb_soft(s) + (G->y1) * 0.018f + (i < 500u ? G->y1 * 0.12f * (1.0f - (float)i / 500.0f) : 0.0f);
+        s *= gb_fade(i, 260u, 2600u);
+        break;
+    }
+    case 10: {                                      /* TAPE */
+        float w = 1.0f + 0.0035f * gb_sin(GB_INC(0.9f) * i) + 0.0009f * gb_sin(GB_INC(6.3f) * i);
+        static const float d[3] = {0.9945f, 1.0f, 1.0062f};
+        for (k = 0; k < 3u; k++) {
+            G->ph[k] += (uint32_t)(261.63f * d[k] * w * (4294967296.0f / (float)GB_RATE));
+            s += (float)(int32_t)G->ph[k] * (1.0f / 2147483648.0f) * 0.42f;
+        }
+        s += 0.012f * gb_noise(G);
+        e = 0.13f + 0.20f * (t < 0.5f ? 1.0f - t * 2.0f : 0.0f);
+        G->y1 += e * (s - G->y1); G->y2 += e * (G->y1 - G->y2);
+        s = 0.95f * gb_soft(G->y2 * 1.5f) * gb_fade(i, 330u, 2600u);
+        break;
+    }
+    case 11:                                        /* NYLON */
+        for (k = 0; k < 8u; k++) {
+            G->env[k] *= GB_NYL_D[k];
+            s += G->env[k] * gb_sin(GB_INC(261.63f) * (i * (k + 1u)));
+        }
+        G->y1 += 0.3f * (gb_noise(G) - G->y1);      /* the finger */
+        if (i < 260u) s += G->y1 * 0.5f * (1.0f - (float)i / 260.0f);
+        s = 0.78f * gb_soft(s) * (i < 24u ? (float)i / 24.0f : 1.0f);
+        break;
+    case 12:                                        /* BELL */
+        G->env[0] *= 0.99992f; G->env[1] *= 0.99975f;
+        e = G->env[1] * gb_sin(GB_INC(523.25f * 3.0f) * i);
+        s = 0.62f * G->env[0] * gb_sin(GB_INC(523.25f) * i + (uint32_t)(int32_t)(e * 600000000.0f));
+        s += 0.14f * G->env[1] * gb_sin(GB_INC(523.25f * 4.02f) * i);
+        s *= i < 20u ? (float)i / 20.0f : 1.0f;
+        break;
+    default:                                        /* SUB */
+        G->env[0] *= 0.99986f;
+        s = gb_sin(GB_INC(65.41f) * i) * (1.0f + 0.9f * G->env[0]) + 0.12f * gb_sin(GB_INC(130.81f) * i);
+        s = 0.85f * gb_soft(s * 1.1f) * gb_fade(i, 90u, 1200u);
+        break;
+    }
+    return s;
+}
+
 static void gb_grow(gb_part_t *P, uint32_t src, uint32_t n)
 {
     gb_gen_t *G = &P->gen;
@@ -128,10 +232,14 @@ static void gb_grow(gb_part_t *P, uint32_t src, uint32_t n)
         G->rng = 0x1234567 + (int32_t)src * 7919;
         if (src == 0u) for (k = 0; k < 8u; k++) G->env[k] = GB_PETAL_A[k];
         if (src == 4u) for (k = 0; k < 4u; k++) G->env[k] = GB_GLASS_A[k];
+        if (src == 11u) for (k = 0; k < 8u; k++) G->env[k] = GB_NYL_A[k];
+        if (src == 8u || src >= 12u) for (k = 0; k < 3u; k++) G->env[k] = 1.0f;
+        if (!GB_DEC[0]) gb_dec_init();
     }
     for (i = P->made; i < end; i++) {
         float s = 0.0f, t = (float)i * (1.0f / (float)GB_RATE);
-        switch (src) {
+        if (src >= GB_KEYS) s = gb_struck(G, src, i, t);
+        else switch (src) {
         case 0:                                         /* PETAL */
             for (k = 0; k < 8u; k++) {
                 s += G->env[k] * gb_sin(GB_INC(GB_PETAL_F[k]) * i);
@@ -234,42 +342,58 @@ static void gb_grow(gb_part_t *P, uint32_t src, uint32_t n)
             s *= gb_fade(i, 7000u, 3000u);
             break;
         }
-        P->src[i] = (int16_t)clamp((int32_t)(s * 32767.0f), -32767, 32767);
+        P->src[i] = gb_ulaw((int32_t)(s * 32767.0f));
     }
     P->made = end;
 }
 
 /* ---- the grains */
 static inline uint32_t gb_scale(uint32_t n, uint32_t f16) { return (n >> 16) * f16 + (((n & 0xFFFFu) * f16) >> 16); }
-static void gb_spawn(gb_part_t *P, const track_t *t, uint32_t vi, uint32_t iv, const vmod_t *m)
+static uint32_t gb_spawn(gb_part_t *P, const track_t *t, uint32_t vi, uint32_t iv, const vmod_t *m, uint32_t first)   /* its length, 0 none */
 {
     const int16_t *p = t->p;
     gb_grain_t *g = 0;
     uint32_t i, n = P->made, len, step, span, c, sp, r1 = noise32(&P->rng), r2 = noise32(&P->rng), ov, rev, src;
-    int32_t d16, amt, posq, pos;
+    int32_t d16, amt, posq, pos, coh = 0;
     for (i = 0; i < GB_NG && !g; i++)
         if (!P->g[i].owner) g = &P->g[i];
-    if (!g || n < 64u) return;
+    if (!g || n < 64u) return 0;
     src = (uint32_t)p[P_E0] % GB_NSRC;
     len = (441u * pow2_q16(p[P_E2] * 8)) >> 16;                 /* 10 ms .. 390 ms */
-    amt = p[P_E6] * p[P_E6] * 192 / (127 * 127);
+    amt = first ? 0 : p[P_E6] * p[P_E6] * 192 / (127 * 127);
     d16 = m->pitch16 - GB_ROOT[src] * 16 + p[P_E4] * 16 + (((int32_t)(r1 & 0xFFFFu) - 32768) * amt >> 15);
     step = pow2_q16(clamp(d16, -1536, 576)) >> 1;               /* (the source at half the rate) */
     step = step > GB_STEP_MAX ? GB_STEP_MAX : step < 256u ? 256u : step;
-    rev = ((r1 >> 16) & 255u) < (uint32_t)p[P_E6];
+    rev = !first && ((r1 >> 16) & 255u) < (uint32_t)p[P_E6];
+    if (first) len = ((GB_LEN * 13u / 20u) << 8) / (step >> 8);   /* (the attack: the first 0.78 s of it) */
     span = (len * (step >> 8)) >> 8;
     if (span + 3u > GB_LEN) { span = GB_LEN - 3u; len = (span << 8) / (step >> 8); }
-    if (len < 16u) return;
+    if (len < 16u) return 0;
     posq = clamp((p[P_E1] << 8) + m->shape - (64 << 8), 0, 127 << 8);
     c = gb_scale(GB_LEN - 1u, (uint32_t)posq * 65535u / (127u << 8));
     sp = gb_scale(GB_LEN, (uint32_t)p[P_E5] * 516u);
     pos = (int32_t)c + (int32_t)gb_scale(sp, r2 & 0xFFFFu) - (int32_t)(sp >> 1);
     if (rev) pos = clamp(pos, (int32_t)span + 1, (int32_t)GB_LEN - 2);
     else pos = clamp(pos, 0, (int32_t)(GB_LEN - 3u - span));
-    if ((uint32_t)pos + span + 2u >= n) return;                 /* not grown that far yet */
+    if (first) pos = 0;
+    else if (src >= GB_KEYS && !rev && p[P_E5] < 48) {          /* a struck source holds in phase: whole periods off the grain
+                                                                 * sounding, so a bass stays round and a key does not beat */
+        uint32_t at = 0, most = 0, per = GB_PERIOD[src - GB_KEYS], d;
+        for (i = 0; i < GB_NG; i++)
+            if (P->g[i].owner == vi + 1u && !P->g[i].rev && P->g[i].left > most) most = P->g[i].left, at = P->g[i].pos;
+        if (most) {
+            d = (uint32_t)(pos > (int32_t)at ? pos - (int32_t)at : (int32_t)at - pos);
+            d = ((d << 8) + per / 2u) / per * per + 128u;
+            pos = pos > (int32_t)at ? (int32_t)(at + (d >> 8)) : (int32_t)at - (int32_t)(d >> 8);
+            pos = clamp(pos, 0, (int32_t)(GB_LEN - 3u - span));
+            coh = 1;
+        }
+    }
+    if ((uint32_t)pos + span + 2u >= n && !(first && n > GB_LEN / 10u && step <= 65536u)) return 0;   /* not grown that far yet
+                                                                 * (an attack may start: the source grows faster) */
     for (i = 0, c = step; i < GB_NG; i++)
         if (P->g[i].owner) c += P->g[i].step;
-    if (c > GB_LOAD_MAX) return;
+    if (c > GB_LOAD_MAX) return 0;
     g->pos = (uint32_t)pos;
     g->step = step;
     g->frac = 0;
@@ -278,29 +402,36 @@ static void gb_spawn(gb_part_t *P, const track_t *t, uint32_t vi, uint32_t iv, c
     g->left = len;
     g->rev = (uint8_t)rev;
     ov = len / (iv ? iv : 1u);
-    g->gain = GB_NORM[ov < 1u ? 1u : ov > GB_NG ? GB_NG : ov];
+    g->gain = first ? 32767 : coh ? (ov < 2u ? 32767 : (int32_t)(65534u / ov)) : GB_NORM[ov < 1u ? 1u : ov > GB_NG ? GB_NG : ov];
+    g->first = (uint8_t)first;
     g->owner = (uint8_t)(vi + 1u);
+    return len;
 }
 static inline int32_t gb_win(uint32_t wph)
 {
     uint32_t wi = wph >> 24;
     return GB_HANN[wi] + (((GB_HANN[wi + 1u] - GB_HANN[wi]) * (int32_t)((wph >> 9) & 0x7FFFu)) >> 15);
 }
+static inline int32_t gb_shape(const gb_grain_t *g)          /* an attack: level, then down over its last quarter */
+{
+    if (!g->first) return gb_win(g->wph);
+    return g->wph < 0xC0000000u ? 32767 : gb_win(0x80000000u + (g->wph - 0xC0000000u) * 2u);
+}
 static int gb_run(gb_part_t *P, gb_grain_t *g, int32_t *acc, uint32_t n)
 {
     uint32_t i, m = n < g->left ? n : g->left, step = g->step, pos = g->pos;
     int32_t frac = g->frac, w0, w1, wq, dq;
-    const int16_t *S = P->src;
-    w0 = mulq15(gb_win(g->wph), g->gain);
+    const uint8_t *S = P->src;
+    w0 = mulq15(gb_shape(g), g->gain);
     g->wph += g->winc * m;
     g->left -= m;
-    w1 = g->left ? mulq15(gb_win(g->wph), g->gain) : 0;
+    w1 = g->left ? mulq15(gb_shape(g), g->gain) : 0;
     wq = w0 * 1024;
     dq = m ? (w1 - w0) * 1024 / (int32_t)m : 0;
     for (i = 0; i < m; i++) {
         int32_t a, b, s;
         if (pos + 1u >= GB_LEN) break;
-        a = S[pos]; b = S[pos + 1u];
+        a = GB_DEC[S[pos]]; b = GB_DEC[S[pos + 1u]];
         s = a + (((b - a) * (frac >> 1)) >> 15);
         acc[i] += (s * (wq >> 10)) >> 15;
         wq += dq;
@@ -324,6 +455,7 @@ static void grain_note_on(track_t *t, voice_t *v)
     gb_part_t *P = gb_part_of(t);
     uint32_t vi = (uint32_t)(v - t->v) % NVOICE, i;
     v->s[0] = 0;                                    /* the first grain at once */
+    v->s[2] = (uint32_t)t->p[P_E0] % GB_NSRC >= GB_KEYS;   /* a struck source: its attack first */
     if (!v->env) {
         for (i = 0; i < GB_NG; i++)
             if (P->g[i].owner == vi + 1u) P->g[i].owner = 0;
@@ -359,12 +491,17 @@ static void grain_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
         if (P->g[i].owner == vi + 1u) mine += gb_run(P, &P->g[i], acc, n);
     iv = (44100u * pow2_q16(-p[P_E3] * 10)) >> 16;              /* DENS: 1..98 grains a second */
     v->s[0] -= (int32_t)n;
-    if (v->s[0] <= 0) {
+    if (v->s[2] && v->s[0] <= 0) {
+        uint32_t len = 0;
+        if (nact <= GB_POLY) len = gb_spawn(P, t, vi, iv, m, 1u);
+        if (len) { v->s[2] = 0; v->s[0] = (int32_t)(len / 16u * 13u); }
+        else v->s[0] = 0;
+    } else if (v->s[0] <= 0) {
         uint32_t r = noise32(&P->rng);
         int32_t j = (((int32_t)(r & 0xFFFFu) - 32768) * p[P_E5]) / 254;
         v->s[0] += (int32_t)iv + mulq15((int32_t)iv, j);
         if (v->s[0] < 0) v->s[0] = 0;
-        if (mine < (nact > 1u ? (GB_NG / nact > 2u ? GB_NG / nact : 2u) : GB_NG)) gb_spawn(P, t, vi, iv, m);
+        if (mine < (nact > 1u ? (GB_NG / nact > 2u ? GB_NG / nact : 2u) : GB_NG)) gb_spawn(P, t, vi, iv, m, 0);
     }
     lp = 4000 + ((clamp((p[P_E7] << 8) + m->cutoff, 0, 127 << 8) * 28767) >> 15);
     for (i = 0; i < n; i++) {
@@ -388,6 +525,19 @@ static const preset_t GRAIN_PRESETS[] = {
     {"SEED BOX", {6, 50, 36, 82, 0, 112, 12, 122}, {0, 82, 122, 84}, 0, 0},
     {"HALO PAD", {7, 62, 108, 100, 0, 30, 6, 102}, {84, 100, 127, 112}, 0, 0},
     {"FROZEN", {7, 46, 127, 112, 0, 0, 2, 96}, {64, 100, 127, 112}, 0, 0},
+    /* hertzzz's (engines.c GRAIN_TINE): SRC 8.. */
+    {"TINE ROOM", {8, 52, 96, 92, 0, 14, 3, 100}, {0, 92, 78, 66}, 0, 0},
+    {"WORN KEYS", {8, 40, 88, 96, 0, 34, 14, 78}, {0, 90, 88, 74}, 0, 0},
+    {"CHOP HOOK", {9, 58, 84, 96, 0, 12, 2, 116}, {0, 84, 96, 52}, 0, 0},
+    {"BABY VOX", {9, 62, 78, 96, 12, 18, 5, 120}, {4, 84, 100, 60}, 0, 0},
+    {"TAPE PAD", {10, 50, 112, 100, 0, 40, 7, 96}, {62, 96, 120, 98}, 0, 0},
+    {"SLOW DANCE", {10, 44, 104, 98, 0, 26, 10, 72}, {40, 94, 116, 90}, 0, 0},
+    {"NYLON", {11, 34, 92, 92, 0, 14, 2, 108}, {0, 88, 66, 60}, 0, 0},
+    {"NYLON DUST", {11, 24, 62, 88, 12, 70, 30, 118}, {20, 90, 112, 92}, 0, 0},
+    {"SWEET BELL", {12, 30, 90, 94, 0, 16, 2, 118}, {0, 90, 70, 78}, 0, 0},
+    {"SUGAR LEAD", {12, 44, 82, 98, -12, 10, 3, 112}, {2, 80, 104, 54}, 0, 1},
+    {"SOFT SUB", {13, 55, 110, 98, 0, 6, 0, 92}, {0, 92, 116, 46}, 0, 1},
+    {"SUB PLUCK", {13, 40, 96, 96, 0, 6, 0, 106}, {0, 70, 40, 40}, 0, 1},
 };
 
 static const engine_t ENG_GRAIN = {

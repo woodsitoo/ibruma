@@ -553,7 +553,7 @@ static void menu_input(uint32_t oct)                  /* oct: ui_input.c oct_tap
             ui.force = 1;
             break;
         case MI_DESIGNER:
-            menu_close();designer_open();
+            menu_close();if (HZ_SYNTHS) designer_open();
             break;
         case MI_ABOUT:
             ui.menu = 2;

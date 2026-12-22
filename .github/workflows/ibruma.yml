@@ -88,8 +88,6 @@ jobs:
           build/host/chord_melody_test
           cc -O1 -w -Ibuild/gen -Ifirmware/src -o build/host/chord_auto_test tests/chord_auto_test.c -lm
           build/host/chord_auto_test
-          cc -O2 -ffp-contract=off -w -Ibuild/gen -Ifirmware/src -o build/host/bruma_presets_demo tests/bruma_presets_demo.c -lm
-          build/host/bruma_presets_demo
           cc -O2 -ffp-contract=off -w -Ibuild/gen -Ifirmware/src -o build/host/bruma_grain_demo tests/bruma_grain_demo.c -lm
           build/host/bruma_grain_demo
       - name: Package

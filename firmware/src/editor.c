@@ -374,8 +374,8 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
 #endif
     if (ed_ui_handle(cmd, a, na)) { ed_send(); return; }
     if (ed_backup_handle(cmd, a, na)) { ed_send(); return; }
-    if (ed_fm6_handle(cmd, a, na)) { ed_send(); return; }
-    if (ed_cz_handle(cmd, a, na)) { ed_send(); return; }
+    if (HZ_SYNTHS && ed_fm6_handle(cmd, a, na)) { ed_send(); return; }
+    if (HZ_SYNTHS && ed_cz_handle(cmd, a, na)) { ed_send(); return; }
     if (ed_library_handle(cmd,a,na)) { ed_send(); return; }
     if (ed_native_handle(cmd, a, na)) { ed_send(); return; }
     switch (cmd) {
@@ -1156,7 +1156,7 @@ static void ed_service(void)
     if (INSTALLER_REPORT_FRAME(p,n)) { ota_frame_done();return; }
 #endif
     if(general_sysex_frame(p,n)){ota_frame_done();return;}
-    if(p5_native_frame(p,n)){ota_frame_done();return;}
+    if(HZ_SYNTHS && p5_native_frame(p,n)){ota_frame_done();return;}
     if (n < 4u || p[0] != ED_HDR0 || p[1] != ED_HDR1 || p[2] != ED_HDR2)
         return;
     ed_w.last_ms = fm1_ms;                                 /* any request keeps WATCH alive */

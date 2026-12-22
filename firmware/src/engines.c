@@ -28,7 +28,7 @@
 #include "eng_midi.c"
 #if MELODEE_SLICE
 #include "eng_slice.c"
-#else
+#endif
 static void slice_gone_note_on(struct track *t, voice_t *v) { (void)t; (void)v; }
 static void slice_gone_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
@@ -44,6 +44,10 @@ static const engine_t ENG_RETIRED = {         /* 13 without MELODEE_SLICE: reser
     .render = slice_gone_render,
     .knob = {P_E4, P_E5, P_E6, P_REL},
 };
+#if HZ_SYNTHS
+#define ENG_HZ(e) (&(e))
+#else
+#define ENG_HZ(e) (&ENG_RETIRED)
 #endif
 
 /* Each track owns only its selected engine's working state. Simple engines
@@ -52,7 +56,7 @@ static const engine_t ENG_RETIRED = {         /* 13 without MELODEE_SLICE: reser
 static uint32_t eng_state_size(uint32_t e)
 {
     switch (e) {
-#if MELODEE_PROPHET
+#if MELODEE_PROPHET && HZ_SYNTHS
     case ENGI_PROPHET: return sizeof(p5_part_t);
 #if MELODEE_PROPHET_PROTOTYPE
     case 0: return sizeof(p5_part_t);
@@ -65,10 +69,12 @@ static uint32_t eng_state_size(uint32_t e)
 #if MELODEE_LEGACY_EXTRAS
     case 2:                                         /* (PHASE: CZ-1's core) */
 #endif
+#if HZ_SYNTHS
     case ENGI_CZ: return sizeof(cz_part_t);
     case 3: return sizeof(sid_part_t);              /* SID (eng_sid.c) */
-    case ENGI_DRUM: return sizeof(drum909_part_t);
     case ENGI_FM6: return sizeof(fm6_part_t);
+#endif
+    case ENGI_DRUM: return sizeof(drum909_part_t);
 #if BRUMA_GRAIN
     case 8: return sizeof(gb_part_t);
 #endif
@@ -120,7 +126,7 @@ static const engine_t *const ENGINES[NENGINES] = {
 #else
     &ENG_RETIRED,                /* 2: retired PHASE; stored ID reserved (its core: CZ-1's) */
 #endif
-    &ENG_SID,                    /* 3: SID replaces LOFI without reusing a stored ID */
+    ENG_HZ(ENG_SID),                    /* 3: SID replaces LOFI without reusing a stored ID */
     &ENG_RETIRED,                /* 4: retired SAMPLE; reserved to preserve stored indices */
 #if MELODEE_LEGACY_EXTRAS
     &ENG_FORMANT,                /* 5 VOICE (eng_formant.c: "voice" is a sounding note in voice.c) */
@@ -153,16 +159,16 @@ static const engine_t *const ENGINES[NENGINES] = {
 #else
     &ENG_RETIRED,                /* 11: retired NOISE; stored ID reserved */
 #endif
-    &ENG_FM6,                    /* 12 (ENGI_FM6) */
+    ENG_HZ(ENG_FM6),                    /* 12 (ENGI_FM6) */
 #if MELODEE_SLICE
     &ENG_SLICE,                  /* 13 (ENGI_SLICE) */
 #else
     &ENG_RETIRED,             /* 13: reserved (MELODEE_SLICE=0 builds without SLICE) */
 #endif
     &ENG_RETIRED,                /* 14: retired OBXF; stored index reserved */
-    &ENG_CZ,                     /* 15: native Casio CZ-1 */
+    ENG_HZ(ENG_CZ),                     /* 15: native Casio CZ-1 */
     &ENG_RETIRED, &ENG_RETIRED, &ENG_RETIRED, /* 16..18 reserved */
-    &ENG_P5_TEST,                /* 19: Prophet (ANALOG's ID 0 stays reserved) */
+    ENG_HZ(ENG_P5_TEST),                /* 19: Prophet (ANALOG's ID 0 stays reserved) */
     &ENG_RETIRED,                /* 20: Prophet user-preset namespace */
     &ENG_MIDI,                   /* 21: USB MIDI Track */
 };
@@ -191,8 +197,10 @@ static const preset_t *eng_preset(const engine_t *e, uint32_t k)
  * engine indices, never a retired one. The indices stay as they are (the
  * stores and the protocol hold them); only this table orders them */
 static const uint8_t ENGINE_ORDER[NENG_SHOWN] = {
+#if HZ_SYNTHS
     ENGI_PROPHET,                /* Prophet replaces ANALOG in new-sound browsing */
     12,                          /* FM6 */
+#endif
 #if BRUMA_GRAIN
     8,                           /* GRAIN (BRÜMA) */
 #endif
@@ -200,7 +208,7 @@ static const uint8_t ENGINE_ORDER[NENG_SHOWN] = {
     2, ENGI_CZ, 3, 5,             /* PHASE CZ-1 SID VOICE */
     6, 7, 9,
     11,                          /* NOISE */
-#else
+#elif HZ_SYNTHS
     ENGI_CZ, 3,                   /* CZ-1 SID */
 #endif
 #if MELODEE_SLICE
@@ -221,20 +229,23 @@ static int eng_extra_retired(uint32_t e)
 }
 /* the engines one can pick, in ENGINE_ORDER: eng_ok(e), the n-th of them
  * eng_vis(n), e's place among them eng_rank(e), the next / previous one eng_step(e, dir) (wraps) */
+static int hz_retired(uint32_t e) { return !HZ_SYNTHS && (e == 3u || e == ENGI_FM6 || e == ENGI_CZ || e == ENGI_PROPHET); }
+#define ENGI_HOME (HZ_SYNTHS ? ENGI_FM6 : 8u)   /* what stands in for an engine that is gone: GRAIN */
 static int eng_ok(uint32_t e)
 {
+    if (hz_retired(e)) return 0;
     return e < NENGINES && e != USER_NATIVE_P5 && !(e >= 16u && e <= 18u) && !eng_extra_retired(e) && e != 4u && (BRUMA_GRAIN || e != 8u) && e != 14u && (MELODEE_SLICE || e != ENGI_SLICE);
 }
 static uint32_t eng_sound_idx(uint32_t e)
 {
-    return eng_extra_retired(e) || eng_ok(e) ? e : ENGI_FM6;
+    return eng_extra_retired(e) || hz_retired(e) || eng_ok(e) ? e : ENGI_FM6;
 }
 static uint32_t eng_vis(uint32_t n) { return ENGINE_ORDER[n % NENG_SHOWN]; }
 static uint32_t eng_rank(uint32_t e)
 {
     uint32_t n;
     if (!eng_ok(e))
-        e = ENGI_FM6;                            /* (a retired or reserved engine: FM6's place) */
+        e = ENGI_HOME;                           /* (a retired or reserved engine: FM6's place) */
     for (n = 0; n < NENG_SHOWN && ENGINE_ORDER[n] != e; n++)
         ;
     return n < NENG_SHOWN ? n : 0u;
@@ -252,7 +263,10 @@ static uint32_t eng_step(uint32_t e, int32_t dir)
 #ifndef BRUMA_LIB
 #define BRUMA_LIB 1                               /* BRÜMA's library (browse.c bruma_lib) and power-on sounds; 0: Melodee's */
 #endif
-#if BRUMA_LIB
+#if !HZ_SYNTHS
+#define GRAIN_TINE 12u                            /* eng_grain.c GRAIN_PRESETS: hertzzz's own start here */
+static const uint8_t TRK_DEF[NPART][2] = {{8u, GRAIN_TINE}, {8u, GRAIN_TINE + 2u}, {8u, GRAIN_TINE + 10u}, {ENGI_DRUM, 0}};
+#elif BRUMA_LIB
 static const uint8_t TRK_DEF[NPART][2] = {{ENGI_FM6, TRK_SOFT_PIANO}, {ENGI_FM6, TRK_SOFT_PIANO}, {ENGI_FM6, TRK_SOFT_PIANO},
                                           {ENGI_DRUM, 0}};   /* BRÜMA: the soft piano, a drum kit */
 #else

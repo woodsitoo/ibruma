@@ -115,7 +115,7 @@ int main(int argc, char **argv)
     bad += check("SCL's list", list_on() != 0);
     {
         const list_t *l = list_on();
-        for (k = 0; l && k < list_n(l) && !str_eq(list_at(l, k)->page, "NOTES"); k++) {}
+        for (k = 0; l && k < list_n(l) && !str_eq(list_at(l, k)->page, "SCL NOTES"); k++) {}
         bad += check("  NOTES is one of its rows", l && k < list_n(l));
         while (l && lst.row < k) turn(EN_K2, 1);
         frames_n(2);

@@ -280,6 +280,32 @@ static void arp_midi(track_t *t, uint32_t note, uint32_t vel)
     if (midi_track_only(t) || !note) return;
     midi_out_event(vel ? 0x09u | (0x90u | ch) << 8 | note << 16 | vel << 24 : 0x08u | (0x80u | ch) << 8 | note << 16);
 }
+/* hertzzz: what tracks 1..4 play by themselves (a pattern, a take) goes out over MIDI too, as what the keys play does.
+ * play_out: the notes sent and not let go yet, so a release goes to the channel its note went to */
+static uint32_t play_out[NPART][4];
+static uint8_t play_ch[NPART];
+static void play_midi_off(track_t *t, uint32_t note)
+{
+    uint32_t tr = trk_index(t);
+    if (tr >= NPART || !((play_out[tr][(note & 127u) >> 5] >> (note & 31u)) & 1u)) return;
+    play_out[tr][(note & 127u) >> 5] &= ~(1u << (note & 31u));
+    midi_out_event(0x08u | (0x80u | play_ch[tr]) << 8 | (note & 127u) << 16);
+}
+static void play_midi_on(track_t *t, uint32_t note, uint32_t vel)
+{
+    uint32_t tr = trk_index(t);
+    if (tr >= NPART || midi_track_only(t) || !vel || midi_track_blocked(t)) return;
+    play_midi_off(t, note);
+    play_ch[tr] = (uint8_t)trk_midi_ch(tr);
+    play_out[tr][(note & 127u) >> 5] |= 1u << (note & 31u);
+    midi_out_event(0x09u | (0x90u | play_ch[tr]) << 8 | (note & 127u) << 16 | vel << 24);
+}
+static void play_midi_all_off(track_t *t)
+{
+    uint32_t tr = trk_index(t), n;
+    if (tr >= NPART || !(play_out[tr][0] | play_out[tr][1] | play_out[tr][2] | play_out[tr][3])) return;
+    for (n = 0; n < 128u; n++) play_midi_off(t, n);
+}
 static void arp_off(track_t *t)                  /* the sounding arp note ends (a recorded one too) */
 {
     arp_midi(t, t->arp_note, 0);
@@ -1160,7 +1186,7 @@ static void seq_release(track_t *t)
     for (i = 0; i < t->seq_n; i++)
         if (!(live_held[trk_index(t)][t->seq_notes[i] >> 5] & (1u << (t->seq_notes[i] & 31u))) &&
             t->arp_note != t->seq_notes[i] && !recording_owns(t, t->seq_notes[i]))
-            trk_note_off(t, t->seq_notes[i]);
+            { trk_note_off(t, t->seq_notes[i]); play_midi_off(t, t->seq_notes[i]); }
     t->seq_n = 0;
     t->seq_hold = 0;
     t->slide_glide = 0;                             /* live MONO / LEG keys must not glide after it */
@@ -1318,14 +1344,17 @@ static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint
     for (i = 0; i < m; i++)
         if (!((sk >> i) & 1u)) {
             trk_note_on(t, nn[i], vv[i]);
+            play_midi_on(t, nn[i], vv[i]);
             chord_auto_observe(t, nn[i]);
         }
     if (slide_in)                                   /* release what is not held over */
         for (i = 0; i < t->seq_n; i++) {
             for (j = 0; j < m && nn[j] != t->seq_notes[i]; j++)
                 ;
-            if (j == m)
+            if (j == m) {
                 trk_note_off(t, t->seq_notes[i]);
+                play_midi_off(t, t->seq_notes[i]);
+            }
         }
     t->seq_n = 0;
     for (i = 0; i < m; i++)
