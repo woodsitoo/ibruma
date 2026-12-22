@@ -19,10 +19,11 @@ What hertzzz adds (SCL > CHORD, CHRD):
   its steps. A knob turned: the four knobs as discs, each as big as its value. CHORD: the chord's notes bonded to its
   root and the chords it leads to, the strongest first; STRUM: the pattern's strokes as a chain beside the neck. Those
   two show their settings while a knob turns, and the molecule when left alone.
-- **The asterisk** (`mol.c` mol_asterisk): hertzzz's character, its face cut in punctuation. In CHORD it is the chord's root;
-  small, it listens in HOME's band; it stands by the neck in STRUM without a pattern. Major ^^), maj7 uu), minor ..(,
-  m7 ,,~, 7 ;), 9 **D, dim xxw, aug !!O, sus .o.., power ><=; a kit's kick, snare and hats too. It blinks, looks about,
-  jumps on each strike and sleeps (zzz) after twelve quiet seconds.
+- **The asterisk** (`mol.c` mol_asterisk, its characters `tools/gen_faces.py`): hertzzz's character, its face set in the
+  typeface's own characters, all at the resting face's size. In CHORD it is the chord's root; small, it listens in HOME's
+  band; it stands by the neck in STRUM without a pattern. Major ^^), maj7 uu), minor ;;(, m7 TT~, 7 ;), 6 and 9 **D,
+  dim xx#, aug !!O, sus oO?, power ><=; a kit's kick 00O, snare ><x. It blinks, looks about, jumps on each strike and
+  sleeps (zzz) after twelve quiet seconds.
 - **17 colourways** (`tools/gen_ui_palettes.py`): HERTZZZ (lime, black, white: the default), INVERTIDA, and fifteen more.
 - **ARP patterns** (after ChoralRoot's PERF): ARP MODE ALBRT (Alberti), WALTZ, BROKN, CSCD (cascade), GALOP, SKIP,
   LADDR, DRIVE, SYNC (syncopated), BALLD (ballad) over the held chord, with accents; HARP runs three octaves. The

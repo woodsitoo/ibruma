@@ -8,6 +8,7 @@
  *   CHORD     mol_chord: the chord's notes bonded to its root, and the chords it leads to
  *   STRUM     mol_guitar: the right hand's strokes as a chain, the neck beside it
  * Included by ui_graph.c. */
+#include "mol_glyphs.h"
 #define MOL_W 240
 static uint16_t mol_cov[MOL_W];
 static uint32_t mol_isqrt(uint32_t v)
@@ -168,7 +169,10 @@ static uint32_t stage_hit(uint32_t lane);                              /* ui_sta
 /* hertzzz's asterisk with a face (its drawing: 2048 px wide, centre 1030, 740, a unit = 1/594 of its radius), the face cut
  * out of it in punctuation: what sounds chooses the expression, and it moves: it blinks, looks about, jumps and opens its
  * mouth on each strike, falls asleep (zzz) when nothing has sounded for a while.
- *   nothing :!   major ^)   maj7 u)   minor .(   m7 ,~   7 ;)   6, 9 *D   dim x#   aug !O   sus .?   power >=  */
+ * Only characters (tools/gen_faces.py), all the size of the drawing's: an eye in 168 x 168, the mouth 362 wide.
+ *   nothing, one note :!   major ^^)   maj7 uu)   minor ;;(   m7 TT~   7 ;)   6, 9 **D   dim xx#   aug !!O   sus oO?
+ *   power ><=   kick 00O   snare ><x   asleep --.  */
+enum { FC_KICK = 12, FC_SNARE = 13 };
 enum { FC_REST, FC_SLEEP, FC_MAJ, FC_MAJ7, FC_MIN, FC_MIN7, FC_DOM, FC_NINE, FC_DIM, FC_AUG, FC_SUS, FC_POW, FC_N };
 typedef struct { uint8_t f, open, kick, look, blink, t; } mol_face_t;  /* open, kick: 0..16, the strike dying away */
 static uint32_t mol_face_of(uint32_t m)                                /* a chord's (bit i: i semitones over its root) */
@@ -209,7 +213,7 @@ static mol_face_t mol_face_now(const track_t *t)
     f.look = (uint8_t)LOOK[(ms / 900u) & 7u];
     if (ms - mol_life.quiet > 12000u) f.f = FC_SLEEP;
     else if (drum) {                                    /* a kit: the kick a shout, the snare a squint, the hats a wink */
-        f.f = stage_hit(0) ? FC_AUG : stage_hit(1) || stage_hit(2) ? FC_POW : stage_hit(3) || stage_hit(4) ? FC_DOM : FC_REST;
+        f.f = stage_hit(0) ? FC_KICK : stage_hit(1) || stage_hit(2) ? FC_SNARE : stage_hit(3) || stage_hit(4) ? FC_DOM : FC_REST;
     } else if (chord_last[k].n && (chord_keys_on(t) || gt_on(t) || t->p[P_CHRD]) && ms - mol_life.quiet < 6000u)
         f.f = (uint8_t)mol_face_of(chord_last[k].mask | 1u);
     else if (on) {                                      /* notes by hand: the chord they make */
@@ -221,6 +225,7 @@ static mol_face_t mol_face_now(const track_t *t)
             }
         for (i = 0; i < 12u; i++) n += (m >> i) & 1u;
         f.f = (uint8_t)(n > 1u ? mol_face_of(m) : FC_REST);
+        if (n == 1u) f.look = lo < 55u ? 2u : lo > 67u ? 1u : 0u;   /* (one note: it looks down or up the keys) */
     }
     return f;
 }
@@ -235,20 +240,64 @@ static void mp_line(const mol_pen_t *p, int32_t x0, int32_t y0, int32_t x1, int3
     if (ww < 20) ww = 20;                               /* (never thinner than reads) */
     mol_bar16(p->x + x0 * p->r * 16 / 594, p->y + y0 * p->r * 16 / 594, p->x + x1 * p->r * 16 / 594, p->y + y1 * p->r * 16 / 594, ww, p->c);
 }
-static void mp_dot(const mol_pen_t *p, int32_t x, int32_t y, int32_t r)
+/* character g filled in the box w x h round (x, y); lie: a quarter turn clockwise; turn: 1/64 turns more; st: made
+ * heavier by that much. Its outlines (GL_PT) by the nonzero rule, as the font's */
+static void mp_char(const mol_pen_t *p, uint32_t g, int32_t x, int32_t y, int32_t w, int32_t h, int lie, int32_t turn, int32_t st)
 {
-    int32_t rr = r * p->r * 16 / 594;
-    mol_disc16(p->x + x * p->r * 16 / 594, p->y + y * p->r * 16 / 594, rr < 14 ? 14 : rr, p->c);
-}
-static void mp_arc(const mol_pen_t *p, int32_t x, int32_t y, int32_t rx, int32_t ry, int32_t a0, int32_t a1, int32_t w)   /* 1/64 turns */
-{
-    int32_t a, px = x + bv_cos(a0) * rx / 1024, py = y + bv_sin(a0) * ry / 1024;
-    for (a = a0 + 4; a <= a1; a += 4) {
-        int32_t qx = x + bv_cos(a) * rx / 1024, qy = y + bv_sin(a) * ry / 1024;
-        mp_line(p, px, py, qx, qy, w);
-        if (a < a1) mp_dot(p, qx, qy, w / 2);
-        px = qx;
-        py = qy;
+    const int8_t *d = GL_PT + GL_AT[g], *end = GL_PT + GL_AT[g + 1u], *c;
+    int32_t px[84], py[84], y0 = 1 << 20, y1 = -(1 << 20), a, b, r, s, lo, hi;
+    int32_t X = p->x + x * p->r * 16 / 594, Y = p->y + y * p->r * 16 / 594, W = (w - st) * p->r * 8 / 594, H = (h - st) * p->r * 8 / 594;
+    int32_t cs = bv_cos(turn), sn = bv_sin(turn), ow = st * p->r * 16 / 594;
+    uint32_t n = 0, i, k = 0;
+    uint8_t len[4];
+    for (c = d; c < end && k < 4u; c += 2 + 2 * c[0]) {
+        for (i = 0; i < (uint32_t)c[0] && n < NELEM(px); i++, n++) {
+            int32_t u = c[2u + 2u * i], v = c[3u + 2u * i], q;
+            if (lie) { q = -v; v = u; u = q; }
+            u = u * W / 127;
+            v = v * H / 127;
+            px[n] = X + (turn ? (u * cs - v * sn) / 1024 : u);
+            py[n] = Y + (turn ? (u * sn + v * cs) / 1024 : v);
+            if (py[n] < y0) y0 = py[n];
+            if (py[n] > y1) y1 = py[n];
+        }
+        len[k++] = (uint8_t)c[0];
+    }
+    if (n && mol_rows(y0, y1, &a, &b))
+        for (r = a; r < b; r++) {
+            lo = MOL_W, hi = 0;
+            for (s = 0; s < 4; s++) {
+                int32_t yy = (r - cv_oy) * 16 + 2 + 4 * s, xs[16], wd = 0, j;
+                int8_t dir[16];
+                uint32_t m = 0, at = 0, q;
+                for (q = 0; q < k; at += len[q++])
+                    for (i = 0; i < len[q]; i++) {
+                        uint32_t u = at + i, v = at + (i + 1u) % len[q];
+                        if ((py[u] <= yy) == (py[v] <= yy) || m >= 16u) continue;
+                        xs[m] = px[u] + (px[v] - px[u]) * (yy - py[u]) / (py[v] - py[u]);
+                        dir[m++] = py[u] <= yy ? 1 : -1;
+                    }
+                for (i = 1; i < m; i++)
+                    for (j = (int32_t)i; j > 0 && xs[j - 1] > xs[j]; j--) {
+                        int32_t t = xs[j]; int8_t e = dir[j];
+                        xs[j] = xs[j - 1]; dir[j] = dir[j - 1];
+                        xs[j - 1] = t; dir[j - 1] = e;
+                    }
+                for (i = 0; i + 1u < m; i++) {
+                    wd += dir[i];
+                    if (wd) mol_span(xs[i], xs[i + 1u], &lo, &hi);
+                }
+            }
+            mol_put(r, lo, hi, p->c);
+        }
+    if (ow >= 6) {                                      /* (heavier: its outline drawn over) */
+        uint32_t at = 0, q;
+        for (q = 0; q < k; at += len[q++])
+            for (i = 0; i < len[q]; i++) {
+                uint32_t v = at + (i + 1u) % len[q];
+                mol_bar16(px[at + i], py[at + i], px[v], py[v], ow, p->c);
+                mol_disc16(px[at + i], py[at + i], ow / 2, p->c);
+            }
     }
 }
 static void mol_asterisk(int32_t x, int32_t y, int32_t r, uint16_t c, uint16_t ground, const mol_face_t *f)
@@ -258,7 +307,7 @@ static void mol_asterisk(int32_t x, int32_t y, int32_t r, uint16_t c, uint16_t g
         {{459, 412}, {242, 569}, {-120, 78}, {120, -72}}, {{-238, 569}, {-462, 412}, {-120, -72}, {120, 78}},
         {{-588, -41}, {-504, -293}, {70, -108}, {20, 146}}};
     int32_t q[4][2], e, i, wob = f->f == FC_SLEEP ? bv_sin(f->t) * 14 / 1024 : 0;
-    int32_t rr = r + r * f->kick / 130, dx = 0, dy = 0, o = f->open;
+    int32_t rr = r + r * f->kick / 130, dx = 0, o = f->open;
     mol_pen_t p;
     uint32_t k = f->f;
     x = x * 16 + 8;
@@ -275,69 +324,59 @@ static void mol_asterisk(int32_t x, int32_t y, int32_t r, uint16_t c, uint16_t g
         }
         mol_poly((const int32_t (*)[2])q, 4, c);
     }
-    if (k == FC_REST) dx = f->look == 1u ? 26 : f->look == 2u ? -26 : 0;
-    if (k == FC_MIN) dy = 14;
-    p.x = x; p.y = y; p.r = rr; p.c = ground;
-    for (i = 0; i < 2; i++) {                           /* the eyes, 98 either side, 67 up */
-        int32_t s = i ? 1 : -1, ex = s * 98 + dx, ey = -67 + dy;
-        if (f->blink && k != FC_SLEEP && k != FC_MAJ && k != FC_MAJ7 && k != FC_DIM && k != FC_POW) {
-            mp_line(&p, ex - 70, ey, ex + 70, ey, 34);                  /* - - */
-            continue;
+    {
+        typedef struct { uint8_t l, r; int16_t w, h, y; uint8_t st, mouth, lie; int16_t mw, mh, my; uint8_t mst; } look_t;
+        static const look_t L[14] = {                   /* the eyes, their box, the mouth, lying down or not, its box */
+            {GL_DOT, GL_DOT, 168, 168, -67, 0, GL_BANG, 1, 362, 74, 108, 0},      /* rest: the drawing */
+            {GL_DASH, GL_DASH, 168, 52, -67, 0, GL_DOT, 0, 84, 84, 112, 0},       /* asleep */
+            {GL_HAT, GL_HAT, 168, 140, -67, 14, GL_PAR, 1, 362, 100, 108, 12},    /* major */
+            {GL_U, GL_U, 160, 150, -67, 0, GL_PAR, 1, 250, 84, 108, 10},          /* maj7 */
+            {GL_SEMI, GL_SEMI, 84, 190, -67, 0, GL_OPEN, 1, 362, 96, 108, 12},    /* minor */
+            {GL_T, GL_T, 168, 160, -67, 0, GL_TILDE, 0, 362, 100, 108, 0},        /* m7 */
+            {GL_COMMA, GL_DOT, 168, 168, -67, 0, GL_PAR, 1, 362, 100, 108, 12},   /* 7: a wink */
+            {GL_STAR, GL_STAR, 176, 176, -67, 0, GL_D, 1, 362, 112, 112, 0},      /* 6, 9 */
+            {GL_X, GL_X, 172, 160, -67, 0, GL_HASH, 0, 362, 112, 112, 0},         /* dim */
+            {GL_BANG, GL_BANG, 76, 184, -67, 0, GL_OO, 0, 230, 112, 114, 0},      /* aug */
+            {GL_O, GL_OO, 178, 178, -67, 0, GL_ASK, 1, 362, 100, 108, 0},         /* sus */
+            {GL_GT, GL_LT, 168, 168, -67, 10, GL_EQ, 0, 362, 90, 108, 0},         /* power */
+            {GL_ZERO, GL_ZERO, 150, 176, -67, 0, GL_OO, 0, 362, 104, 108, 0},     /* kick */
+            {GL_GT, GL_LT, 168, 168, -67, 10, GL_X, 0, 362, 104, 108, 0}};        /* snare */
+        const look_t *l = &L[k < 14u ? k : 0u];
+        int32_t sh = k == FC_DIM && o ? (f->t & 1u ? 6 : -6) : 0, mh = l->mh + l->mh * o / 32;
+        if (k == FC_REST) dx = f->look == 1u ? 24 : f->look == 2u ? -24 : 0;
+        p.x = x; p.y = y; p.r = rr; p.c = ground;
+        for (i = 0; i < 2; i++) {
+            int32_t ex = (i ? 98 : -98) + dx + sh, w = l->w, h = l->h, ey = l->y;
+            uint32_t g = i ? l->r : l->l;
+            if (f->blink && (g == GL_DOT || g == GL_ZERO || g == GL_O || g == GL_OO) && k != FC_SLEEP) g = GL_DASH, w = 168, h = 52;
+            else if (g == GL_COMMA) w = 96, ey = -60;
+            else if (g == GL_O) w = 130, h = 126, ey = -46;
+            mp_char(&p, g, ex, ey, w, h, 0, k == FC_NINE ? f->t * 5 : 0, l->st);
         }
-        switch (k) {
-        case FC_SLEEP: mp_line(&p, ex - 72, ey + 20, ex + 72, ey + 20, 34); break;              /* - - */
-        case FC_MAJ: mp_line(&p, ex - 72, ey + 44, ex, ey - 50, 44); mp_line(&p, ex, ey - 50, ex + 72, ey + 44, 44);
-            mp_dot(&p, ex, ey - 48, 22); break;                          /* ^ ^ */
-        case FC_MAJ7: mp_arc(&p, ex, ey - 24, 72, 66, 0, 32, 40); break; /* u u */
-        case FC_MIN: mp_dot(&p, ex, ey + 14, 52);
-            mp_line(&p, ex - s * 66, ey - 84, ex + s * 58, ey - 48, 30); break;   /* . . under a worried brow */
-        case FC_MIN7: mp_dot(&p, ex, ey, 56); mp_line(&p, ex + 34, ey + 14, ex - 18, ey + 96, 40); break;   /* , , */
-        case FC_DOM: if (i) mp_dot(&p, ex, ey, 76); else { mp_dot(&p, ex, ey - 44, 38); mp_dot(&p, ex, ey + 36, 38);
-            mp_line(&p, ex + 22, ey + 44, ex - 20, ey + 98, 30); } break; /* ; */
-        case FC_NINE: { int32_t a; for (a = 0; a < 5; a++) { int32_t an = a * 64 / 5 - 16 + f->t;
-            mp_line(&p, ex, ey, ex + bv_cos(an) * 84 / 1024, ey + bv_sin(an) * 84 / 1024, 38); } } break;   /* * * */
-        case FC_DIM: mp_line(&p, ex - 60, ey - 60, ex + 60, ey + 60, 42); mp_line(&p, ex - 60, ey + 60, ex + 60, ey - 60, 42); break;   /* x x */
-        case FC_AUG: mp_line(&p, ex, ey - 104, ex, ey + 14, 54); mp_dot(&p, ex, ey + 68, 30); break;        /* ! ! */
-        case FC_SUS: mp_dot(&p, ex, ey - (i ? 30 : 0), i ? 84 : 48); if (i) mp_line(&p, ex - 60, ey - 156, ex + 60, ey - 150, 26); break;   /* . o */
-        case FC_POW: mp_line(&p, ex + s * 62, ey - 60, ex - s * 50, ey, 44); mp_line(&p, ex - s * 50, ey, ex + s * 62, ey + 60, 44); break;   /* > < */
-        default: mp_dot(&p, ex, ey, 84); break;                          /* the drawing's : */
-        }
-    }
-    switch (k) {                                        /* the mouth, 107 down */
-    case FC_SLEEP: mp_dot(&p, 0, 112, 26 + (bv_sin(f->t) + 1024) * 22 / 2048); break;             /* . */
-    case FC_MAJ: mp_arc(&p, 0, 60, 128, 90 + o * 2, 0, 32, 44); break;    /* ) */
-    case FC_MAJ7: mp_arc(&p, 0, 76, 80, 56 + o, 0, 32, 38); break;        /* ) small */
-    case FC_MIN: mp_arc(&p, 0, 176, 110, 70, 32, 64, 42); break;          /* ( */
-    case FC_MIN7: mp_arc(&p, -62, 116, 58, 34 + o, 32, 64, 34); mp_arc(&p, 58, 116, 58, 34 + o, 0, 32, 34); break;   /* ~ */
-    case FC_DOM: mp_arc(&p, 20, 66, 120, 84 + o * 2, 0, 26, 42); break;   /* ) to one side */
-    case FC_NINE: { int32_t yy, hh = 74 + o * 2; for (yy = 0; yy <= hh; yy += 14) {   /* D on its back */
-        int32_t ww = (int32_t)mol_isqrt((uint32_t)(hh * hh - yy * yy)) * 120 / hh; if (ww > 6) mp_line(&p, -ww, 70 + yy, ww, 70 + yy, 20); } } break;
-    case FC_DIM: { int32_t a, w = o ? 34 : 22; for (a = 0; a < 6; a++)     /* w w: it shudders */
-        mp_line(&p, -126 + a * 42, 110 + (a & 1 ? w : -w), -84 + a * 42, 110 + (a & 1 ? -w : w), 34); } break;
-    case FC_AUG: mp_dot(&p, 0, 128, 50 + o * 2); break;                   /* O */
-    case FC_SUS: mp_dot(&p, -86, 118, 26); mp_dot(&p, 0, 118 - ((f->t >> 1) % 3u == 1u) * 20, 26);
-        mp_dot(&p, 86, 118 - ((f->t >> 1) % 3u == 2u) * 20, 26); break;    /* ... */
-    case FC_POW: mp_line(&p, -124, 84, 124, 84, 30); mp_line(&p, -124, 142 + o, 124, 142 + o, 30); break;   /* = */
-    default: {                                          /* the drawing's ! lying down, wider as it sings */
-        int32_t m[4][2], g = o * 2, j;
-        static const int16_t B[4][2] = {{-80, 88}, {183, 64}, {183, 148}, {-80, 128}};
-        for (j = 0; j < 4; j++) {
-            m[j][0] = p.x + (B[j][0] + dx / 2) * rr * 16 / 594;
-            m[j][1] = p.y + (B[j][1] + (j < 2 ? -g / 2 : g)) * rr * 16 / 594;
-        }
-        mol_poly((const int32_t (*)[2])m, 4, ground);
-        mp_line(&p, -181 + dx / 2, 108, -110 + dx / 2, 108, 74 + g);
-        break;
-    }
+        if (k == FC_REST) {                             /* the drawing's own ! lying down, wider as it sings */
+            int32_t g = o * 2, j, m[6][2];
+            static const int16_t B[6][2] = {{-80, 89}, {87, 67}, {183, 67}, {183, 145}, {87, 145}, {-80, 127}};
+            for (j = 0; j < 6; j++) {
+                m[j][0] = x + (B[j][0] + dx / 2) * rr * 16 / 594;
+                m[j][1] = y + (B[j][1] + (j < 3 ? 0 : g)) * rr * 16 / 594;
+            }
+            mol_poly((const int32_t (*)[2])m, 6, ground);
+            mp_line(&p, -181 + dx / 2, 108 + g / 2, -110 + dx / 2, 108 + g / 2, 74 + g);
+        } else if (k == FC_SLEEP)
+            mp_char(&p, GL_DOT, 0, 112, 84 + bv_sin(f->t) * 16 / 1024, 84 + bv_sin(f->t) * 16 / 1024, 0, 0, 0);
+        else
+            mp_char(&p, l->mouth, sh, l->my + (mh - l->mh) / 2, l->mw, mh, l->lie, 0, l->mst);
     }
     if (k == FC_SLEEP && r >= 24)                       /* zzz, as the logo's: down a stair, the other way up */
         for (i = 0; i < 3; i++) {
             int32_t s = (r / 9 + i * r / 14) * 16, ph = (f->t + i * 5) % 24, zx = x + (r * (46 + i * 24) / 100) * 16;
             int32_t zy = y - (r * (72 + i * 22) / 100) * 16 - ph * r / 12, w = s / 3 + 12;
             if (ph > 19) continue;
-            mol_bar16(zx - s / 2, zy - s / 2, zx + s / 2, zy - s / 2, w, T_TEXT);
-            mol_bar16(zx + s / 2 - w / 4, zy - s / 2, zx - s / 2 + w / 4, zy + s / 2, w, T_TEXT);
-            mol_bar16(zx - s / 2, zy + s / 2, zx + s / 2, zy + s / 2, w, T_TEXT);
+            {
+                mol_pen_t z = {zx, zy, 594, T_TEXT};    /* (units: px) */
+                (void)w;
+                mp_char(&z, GL_Z, 0, 0, s * 5 / 64, s * 5 / 64, 0, 0, 0);
+            }
         }
 }
 

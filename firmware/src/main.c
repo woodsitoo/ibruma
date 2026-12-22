@@ -221,7 +221,7 @@ static void fm1_main(void)
     settings_init();                           /* a readable default palette before loading flash */
     lcd_init();                                /* maintenance must be visible before any boot writes */
     boot_splash();                             /* the logo (boot_splash.c) */
-    draw_text_line(0, 222, 240, TY_LB, MELODEE_VERSION, splash_gray(96), 0, 1);   /* (#86: the version) */
+    draw_text_line(0, 222, 240, TY_LB, MELODEE_VERSION, splash_mix(SPLASH_INK, 6), 0, 1);   /* (#86: the version) */
     lcd_sync();
     dsp_tables_init();                        /* the RAM lookup tables (FM6), before anything renders */
     persist_boot();
@@ -238,7 +238,7 @@ static void fm1_main(void)
         if (boot_work.total) {                /* a maintenance screen replaced the splash: back to it */
             lcd_fill(0, 0, 240, 240, 0);
             boot_splash_frame(SPLASH_FRAMES - 1u);
-            draw_text_line(0, 222, 240, TY_LB, MELODEE_VERSION, splash_gray(96), 0, 1);
+            draw_text_line(0, 222, 240, TY_LB, MELODEE_VERSION, splash_mix(SPLASH_INK, 6), 0, 1);
         }
         boot_progress(45);
     }
