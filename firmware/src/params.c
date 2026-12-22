@@ -649,6 +649,9 @@ typedef struct {
     {t " POINT", FAM_EDIT, SC_CZ1, GR_NONE, {LCZ_EBASE(l, e) + 16, LCZ_EBASE(l, e) + 17, 0xFF, 0xFF}}
 
 #define G_GTR 0xF5u                                     /* SCL > STRUM: 0xF5..0xFC, gtr_set (the device's) */
+#define G_PLAYM 0xF3u
+static int16_t playm_cell;
+static const char *const N_PLAYM[] = {"NOTES", "CHORD", "STRUM"};
 #define G_SIG 0xF4u                                     /* TEMPO > TIME: the time signature (sig_cell; meter.c) */
 #define G_ACCID 0xFDu                                   /* SCL > NOTES: sharps or flats (note_accid, the device's) */
 #define G_PROJECT_RECQ 0xFEu                            /* shared recording QNT, mirrored in track slots for storage/protocol compatibility */
@@ -670,6 +673,7 @@ static const page_t PAGES[] = {
     {"LFO 2", FAM_LFO, SC_TRACK, GR_LFO, {P_LSYNC, P_LTRIG, P_LPOL, 0xFF}},
     {"LFO DEST", FAM_LFO, SC_TRACK, GR_NONE, {P_LD_PIT, P_LD_FLT, P_LD_SHP, P_LD_AMP}},
     {"MOD", FAM_LFO, SC_TRACK, GR_MOD, {P_M1SRC, 0xFF, P_M1DST, P_M1AMT}},   /* KNOB 2: the route (mod_ui_slot) */
+    {"PLAY", FAM_SCL, SC_GLOBAL, GR_CHORD, {G_PLAYM, 0xFF, 0xFF, 0xFF}},   /* what a key plays: NOTES, CHORD, STRUM */
     {"SCALES", FAM_SCL, SC_TRACK, GR_SCALE_PICKER, {0xFF, P_SCALE, P_ROOT, P_QUANT}},
     {"SCL", FAM_SCL, SC_TRACK, GR_SCALE, {P_ROOT, 0xFF, P_QUANT, P_TRANS}}, /* K2: scale favorite */
     {"CHORD", FAM_SCL, SC_TRACK, GR_CHORD, {P_CHRD, P_VOIC, P_STRUM, P_STROKE}},   /* SCL again: the chord keys (chord.c) */
@@ -682,6 +686,7 @@ static const page_t PAGES[] = {
     {"LIST", FAM_SCL, SC_TRACK, GR_GUIDE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* BRÜMA: the icons, the scale's chords, jazz and R&B
                                                                       * progressions (ui_guide.c) */
     {"SCL NOTES", FAM_SCL, SC_GLOBAL, GR_NONE, {G_ACCID, 0xFF, 0xFF, 0xFF}},   /* sharps or flats: a row of SCL's list (not "NOTES": SEQ's page, which list_gone would hide) */
+    {"PRESETS", FAM_EDIT, SC_GLOBAL, GR_BROWSE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* browser: KNOB 1 LIST, 2 / PRESETS the sounds */
     {"EDIT 1", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E0, P_E1, P_E2, P_E3}},
     {"EDIT 2", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E4, P_E5, P_E6, P_E7}},
     {"DRUM SOUND",FAM_EDIT,SC_DRUM,GR_NONE,{0,1,2,3}},
@@ -756,18 +761,17 @@ static const page_t PAGES[] = {
     {"WEIGHTS", FAM_GLO, SC_GLOBAL, GR_NONE, {G_WP5, G_WCZ, G_WFM6, G_WSID}},        /* budget points per voice */
 #endif
     {"WEIGHTS 2", FAM_GLO, SC_GLOBAL, GR_NONE, {G_WDRUM, G_BUDGET, 0xFF, G_SAFETY}},  /* SAFETY: overload voice cuts */
-    {"PRESETS", FAM_SAVE, SC_GLOBAL, GR_BROWSE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* browser: KNOB 1 LIST, 2 / PRESETS the sounds */
-    {"USER", FAM_SAVE, SC_GLOBAL, GR_USER, {0xFF, 0xFF, 0xFF, 0xFF}},       /* user presets: SLOT LOAD ERASE SAVE */
     {"PROJECT", FAM_SAVE, SC_GLOBAL, GR_SLOTS, {G_SLOT, G_BOOT, G_LOAD, G_SAVE}},
+    {"USER", FAM_SAVE, SC_GLOBAL, GR_USER, {0xFF, 0xFF, 0xFF, 0xFF}},       /* user presets: SLOT LOAD ERASE SAVE */
     {"ARP", FAM_ARP, SC_TRACK, GR_ARP, {P_AMODE, P_ARATE, P_AOCT, P_AGATE}},
     {"ARP 2", FAM_ARP, SC_TRACK, GR_NONE, {P_ASWING, P_APROB, P_AHOLD, P_AORDER}},
     {"NOTES", FAM_SEQ, SC_STEP, GR_ROLL, {0, 1, 2, 3}},
     {"PATTERN", FAM_SEQ, SC_TRACK, GR_STEPS, {P_SLEN, P_SDIV, P_SSWING, P_SGATE}},
-    {"TEMPO", FAM_SEQ, SC_GLOBAL, GR_NONE, {G_BPM, G_SWING, G_PROJECT_RECQ, G_SIG}},   /* project speed, swing and recording grid */
     {"MIXER", FAM_TRK, SC_TRK, GR_TRK, {0, 1, 2, 3}},   /* GLO button; LEVEL PAN MUTE */
+    {"TEMPO", FAM_TRK, SC_GLOBAL, GR_NONE, {G_BPM, G_SWING, G_PROJECT_RECQ, G_SIG}},   /* project speed, swing and recording grid */
     {"PATTERNS", FAM_SEQ, SC_GLOBAL, GR_PATGRID, {0xFF, 0xFF, 0xFF, 0xFF}},   /* the 4 x 8 grid: KNOB k track k's (ui_stage.c) */
     {"SONG", FAM_SEQ, SC_GLOBAL, GR_SONG, {0xFF, 0xFF, 0xFF, 0xFF}},
-    {"MOTION", FAM_SEQ, SC_TRACK, GR_MOTION, {0xFF, 0xFF, 0xFF, 0xFF}},
+    {"MOTION", FAM_LFO, SC_TRACK, GR_MOTION, {0xFF, 0xFF, 0xFF, 0xFF}},
     {"DRUM HIT",FAM_SEQ,SC_DRUMHIT,GR_DRUMHIT,{0,1,2,3}},
 };
 #define NPAGES (sizeof(PAGES) / sizeof(PAGES[0]))
@@ -932,6 +936,12 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
         static const param_desc_t accid = PE("NOTES", N_ACC, 0);
         *valp = &note_accid;
         return &accid;
+    }
+    if (id == G_PLAYM) {
+        static const param_desc_t keys = PE("PLAY", N_PLAYM, 0);
+        playm_cell = gtr_set[GS_ON] ? 2 : TSEL->p[P_CHRD] ? 1 : 0;
+        *valp = &playm_cell;
+        return &keys;
     }
     if (id == G_SIG && pg->scope == SC_GLOBAL) {     /* TEMPO's TIME: a copy (ui_input.c edit_param: sig_set) */
         static const param_desc_t time = PE("TIME", N_SIG, SIG_44);

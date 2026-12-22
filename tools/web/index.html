@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>FM-1 interactivo hertzzz</title>
+<meta name="claude:search" content="FM-1 interactivo con el firmware hertzzz corriendo en el navegador. Se tocan botones, perillas y teclas, y guías paso a paso enseñan los menús propuestos: sonido, acordes, strum, arpegio, batería, grabación, compás, efectos, mezcla y ajustes. Aparato negro sobre fondo lima. Simulador, emulador de sintetizador, tutorial.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light;--lima:#c8f500;--neg:#0c0c0c;--cap:#262626;--bl:#f4f4f4}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--lima);color:var(--neg);font:16px/1.45 "Inter Tight",Arial,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 0 6px #0c0c0c}
+main{max-width:1180px;margin:auto;padding:18px 16px 40px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body><main>
+<style>
+h1{font-size:clamp(28px,5vw,42px);line-height:1.05;font-weight:800;margin:0 0 12px;letter-spacing:-.03em}
+#temas{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+#temas button{border:2px solid var(--neg);background:none;border-radius:99px;min-height:44px;padding:0 16px;font-weight:600}
+#temas button[aria-pressed=true]{background:var(--neg);color:var(--lima)}
+#guia{background:var(--neg);color:#fff;border-radius:18px;padding:16px 20px;margin-bottom:14px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 18px;align-items:center;min-height:112px}
+#paso{font-size:clamp(19px,2.6vw,25px);line-height:1.2;font-weight:600;margin:0}
+#cuenta{color:var(--lima);margin:0;font-size:15px;grid-column:1/-1}
+#acc{display:flex;flex-wrap:wrap;gap:8px}
+#acc button{border:0;border-radius:99px;min-height:44px;padding:0 18px;font-weight:600;background:#333}
+#acc #hazlo{background:var(--lima);color:#000}
+@media(max-width:700px){#temas{flex-wrap:nowrap;overflow-x:auto;margin-inline:-16px;padding:4px 16px}#temas button{flex:none}#guia{grid-template-columns:minmax(0,1fr)}}
+</style>
+<h1>¿Qué quieres hacer?</h1>
+<div id="temas"></div>
+<section id="guia" aria-live="polite"><p id="cuenta"></p><p id="paso">Cargando el FM-1…</p><div id="acc"><button id="hazlo">Muéstrame</button><button id="sig">Saltar paso</button></div></section>
+<style>
+.fm{background:var(--neg);border-radius:26px;padding:clamp(12px,2.4vw,28px);color:#fff;user-select:none;-webkit-user-select:none;display:grid;grid-template-columns:23fr 36fr 41fr;gap:clamp(12px,2vw,26px);align-items:center}
+.fm button{touch-action:none;border:0;padding:0;position:relative}
+.per{display:grid;grid-template-columns:1fr 1fr;gap:12px 6px}
+.k4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:18px}
+.kn{background:none;text-align:center;font-size:13px;color:#ccc;display:block;width:100%;cursor:ns-resize}
+.kn i{display:block;width:min(62px,88%);aspect-ratio:1;margin:0 auto 5px;border-radius:50%;background:#303030;border:3px solid #474747;position:relative}
+.kn i::after{content:"";position:absolute;left:calc(50% - 2px);top:7%;width:4px;height:32%;background:#fff;border-radius:2px}
+.bt{display:grid;grid-template-columns:repeat(6,1fr);gap:7px}
+.b{background:var(--cap);border-radius:9px;min-height:52px;font-size:14px;font-weight:600;color:#fff}
+.oc{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}.oc .b{min-height:44px}
+.b.p{background:#fff;color:#000}.b.l{box-shadow:inset 0 -4px 0 var(--lima)}
+#lcd{width:100%;max-width:400px;aspect-ratio:1;display:block;margin:auto;border-radius:10px;background:#000;border:2px solid #333;image-rendering:auto}
+.te{grid-column:1/-1;position:relative;height:clamp(150px,20vw,220px)}
+.te button{position:absolute;border-radius:7px;background:#1f1f1f;border:1px solid #3d3d3d}
+.te .w{bottom:0;height:52%;width:5.7%}.te .n{top:0;height:43%;width:5.3%}
+.te button::after{content:"";position:absolute;left:calc(50% - 2px);top:18%;width:4px;height:60%;border-radius:2px;background:#555}
+.te .d::after{background:#c9c9c9}.te .o::after{background:var(--lima)}
+.te button.p{background:#4a4a4a}
+.te .f{background:var(--lima)}.te .f::after{background:#000}
+.te span{position:absolute;bottom:3px;left:0;right:0;font-size:13px;color:#999;pointer-events:none}
+.fm .aqui{animation:lat 1s infinite alternate;z-index:2}
+.fm .b.aqui{background:var(--lima);color:#000}.fm .kn.aqui{color:var(--lima);font-weight:600}.fm .kn.aqui i{background:var(--lima);border-color:#fff}.fm .kn.aqui i::after{background:#000}
+.te .aqui{background:var(--lima)}
+@keyframes lat{to{box-shadow:0 0 0 6px #c8f50066}}
+#que{margin:12px 2px 0;font-size:17px;min-height:50px}#que b{font-weight:800}
+@media(max-width:700px){.fm{grid-template-columns:repeat(2,minmax(0,1fr));border-radius:18px}.fm>.cen{grid-column:1/-1;order:-1}.fm>.der{grid-column:1/-1}.per{grid-template-columns:repeat(4,1fr)}.izq{grid-column:1/-1}.kn i{width:46px}.kn{font-size:13px}#lcd{max-width:290px}.te{height:150px}.te span{display:none}.oc{margin-top:10px}.k4{margin-bottom:12px}}
+</style>
+<section class="fm" id="fm" aria-label="FM-1">
+<div class="izq"><div class="per" id="pi"></div><div class="oc" id="oc"></div></div>
+<div class="cen"><canvas id="lcd" width="240" height="240" role="img" aria-label="Pantalla del FM-1"></canvas></div>
+<div class="der"><div class="k4" id="pd"></div><div class="bt" id="bt"></div></div>
+<div class="te" id="te"></div></section>
+<p id="que"><b>Perillas:</b> arrástralas arriba o abajo, o pica su lado derecho o izquierdo. <b>Mantener:</b> deja picado el botón casi un segundo.</p>
+<style>
+#mapa{margin-top:26px}h2{font-size:28px;line-height:1.05;letter-spacing:-.02em;margin:0 0 10px}
+#mapa ul{list-style:none;margin:0;padding:0;border-top:2px solid var(--neg)}
+#mapa li{display:grid;grid-template-columns:4.6em minmax(0,1.1fr) minmax(0,1fr);gap:12px;padding:10px 0;border-bottom:2px solid var(--neg)}
+#mapa b{font-weight:800}footer{margin-top:24px;font-size:14px}footer a{color:inherit}
+@media(max-width:600px){#mapa li{grid-template-columns:4em minmax(0,1fr)}#mapa li span:last-child{grid-column:2}}
+</style>
+<section id="mapa"><h2>Cada botón, una idea</h2><ul id="lista"></ul></section>
+<footer>Es el firmware hertzzz de verdad, compilado para el navegador, con los menús propuestos. Aquí no se guarda nada y no sale MIDI. GPL-3.0, basado en Melodee y Felucca: <a href="https://github.com/woodsitoo/ibruma/tree/menu-demo">código</a>.</footer>
+</main>
+<script src="fm.js"></script>
+<script>{
+const $=i=>document.getElementById(i),B=['FX','SCL','ENV','LFO','EDIT','GLO','HOME','SAVE','ARP','SEQ','PLAY','REC','OCT-','OCT+'];
+const K={SELECT:0,ALGORITHM:1,PRESETS:2,'KNOB 1':3,'KNOB 2':4,'KNOB 3':5,'KNOB 4':6};
+const Q={FX:['efectos de la pista','efectos en vivo con las teclas. Doble toque: se quedan puestos'],SCL:['cómo tocan las teclas: notas, acordes o strum; escala; lista de acordes','tónica, escala y modo con las perillas'],ENV:['cómo empieza y termina el sonido',''],LFO:['movimiento: LFO, destinos, modulación',''],EDIT:['el sonido: elegirlo y editarlo','deshacer'],GLO:['mezcla y tempo','silenciar pistas y volúmenes rápidos'],HOME:['inicio; otra vez, la rueda de acordes','ajustes del aparato'],SAVE:['proyectos y tus sonidos','guardar el proyecto'],ARP:['ajustes del arpegio','prender o apagar el arpegio'],SEQ:['componer: notas, patrón, patrones, canción','los patrones'],PLAY:['tocar o parar','metrónomo'],REC:['armar la grabación','capturar lo que acabas de tocar'],'OCT-':['octava abajo; en los menús, regresar',''],'OCT+':['octava arriba; en los menús, entrar',''],SELECT:['pasa las páginas del menú',''],ALGORITHM:['cambia de pista',''],PRESETS:['cambia el sonido',''],'KNOB 1':['cambia el valor',''],'KNOB 2':['en las listas, baja o sube de renglón',''],'KNOB 3':['tercer ajuste de la página',''],'KNOB 4':['cuarto ajuste de la página',''],MASTER:['volumen','']};
+$('lista').innerHTML=B.map(n=>`<li><b>${n}</b><span>${Q[n][0]}</span><span>${Q[n][1]?'Mantener: '+Q[n][1]:''}</span></li>`).join('');
+let e=null,ctx=null,next=0,vol=.8,last=performance.now(),img=null,CT=32,FS=44100,acum=0;
+const S=()=>{const o={t:''};if(!e)return o;const u=new Uint8Array(e.memory.buffer);let p=e.title();while(u[p])o.t+=String.fromCharCode(u[p++]);['layer','play','sel','rec','ms','chrd','gtr','arp','sig','bpm','click','hits','snd','lock','fx','lvl','rate','notas','vis','key','ed','punch','hold','pat','menu'].forEach((n,i)=>o[n]=e.st(i));return o};
+const el={},teclas=[],latch=new Set(),pic=new Set();
+const di=n=>{const q=Q[n];if(q)$('que').innerHTML=`<b>${n}:</b> ${q[0]}.${q[1]?` <b>Mantener:</b> ${q[1]}.`:''}`};
+const despierta=()=>{if(!ctx){try{ctx=new AudioContext({sampleRate:FS});next=0}catch{}}ctx?.resume?.()};
+const btn=(n,d)=>{if(!e)return;e.btn(B.indexOf(n),d?1:0);el[n].classList.toggle('p',!!d)};
+const pulsa=(b,ab,ar)=>{let on=0;const dn=()=>{if(on)return;on=1;despierta();ab()},up=()=>{if(on){on=0;ar()}};
+ b.addEventListener('pointerdown',ev=>{ev.preventDefault();b.setPointerCapture?.(ev.pointerId);b.focus({preventScroll:true});dn()});for(const x of['pointerup','pointercancel','lostpointercapture','blur'])b.addEventListener(x,up);
+ b.addEventListener('keydown',ev=>{if(ev.key==' '||ev.key=='Enter'){ev.preventDefault();ev.stopPropagation();dn()}});b.addEventListener('keyup',up);b.addEventListener('contextmenu',ev=>ev.preventDefault())};
+B.forEach((n,i)=>{const b=document.createElement('button');b.className='b';b.textContent=n;el[n]=b;pulsa(b,()=>{di(n);btn(n,1)},()=>btn(n,0));$(i<12?'bt':'oc').append(b)});
+const ang={};
+const gira=(n,s)=>{if(!s)return;ang[n]=(ang[n]||0)+s*15;el[n].firstChild.style.transform=`rotate(${ang[n]}deg)`;di(n);if(n=='MASTER')vol=Math.max(0,Math.min(1.2,vol+s*.05));else e?.enc(K[n],s)};
+[['MASTER','pi'],['SELECT','pi'],['PRESETS','pi'],['ALGORITHM','pi'],['KNOB 1','pd'],['KNOB 2','pd'],['KNOB 3','pd'],['KNOB 4','pd']].forEach(([n,d])=>{const b=document.createElement('button');b.className='kn';b.innerHTML='<i></i>'+(n=='ALGORITHM'?'ALGO':n);b.setAttribute('aria-label',n+', flechas para girar');el[n]=b;let y=null,mv=0,x0=0;
+ b.addEventListener('pointerdown',ev=>{ev.preventDefault();despierta();b.focus({preventScroll:true});b.setPointerCapture(ev.pointerId);y=ev.clientY;x0=ev.clientX;mv=0});
+ b.addEventListener('pointermove',ev=>{if(y==null)return;const s=Math.trunc((y-ev.clientY)/14);if(s){gira(n,s);y-=s*14;mv=1}});
+ b.addEventListener('pointerup',()=>{if(y!=null&&!mv){const r=b.getBoundingClientRect();gira(n,x0<r.left+r.width/2?-1:1)}y=null});b.addEventListener('pointercancel',()=>y=null);
+ b.addEventListener('wheel',ev=>{ev.preventDefault();gira(n,ev.deltaY<0?1:-1)},{passive:false});
+ b.addEventListener('keydown',ev=>{const s={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1}[ev.key];if(s){ev.preventDefault();despierta();gira(n,s)}});$(d).append(b)});
+const BX={1:16.9,3:26,5:34.9,8:52.9,10:62,13:80.1,15:89.4,17:99,20:117,22:126,25:143.9},NN=['fa','fa#','sol','sol#','la','la#','si','do','do#','re','re#','mi'];let w=0;
+const tec=(k,d)=>{if(!e)return;e.key(k,d?1:0);d?pic.add(k):pic.delete(k);teclas[k].classList.toggle('p',!!d)};
+const baja=k=>{const s=S();if(k<7&&(s.chrd||s.gtr)&&!s.layer&&s.t!='MENU'){if(latch.has(k)){latch.delete(k);teclas[k].classList.remove('f');tec(k,0)}else{latch.add(k);teclas[k].classList.add('f');tec(k,1)}}else tec(k,1)},alza=k=>{if(!latch.has(k))tec(k,0)};
+for(let k=0;k<27;k++){const b=document.createElement('button'),n=BX[k];b.className=n?'n':'w';b.style.left=n?`${(n-7.45)/1.456-2.65}%`:`${w++*6.25+.27}%`;b.setAttribute('aria-label','tecla '+NN[k%12]);if(!n)b.innerHTML=`<span>${NN[k%12]}</span>`;teclas[k]=b;pulsa(b,()=>baja(k),()=>alza(k));$('te').append(b)}
+const MAP='awsedftgyhujk',abajo={};addEventListener('keydown',ev=>{if(ev.repeat||ev.metaKey||ev.ctrlKey||ev.altKey)return;const c=ev.key.toLowerCase();let k=MAP.indexOf(c);k=k>=0?k+7:c>='1'&&c<='7'?c-1:-1;if(k>=0){despierta();abajo[c]=k;baja(k)}});addEventListener('keyup',ev=>{const c=ev.key.toLowerCase();if(c in abajo){alza(abajo[c]);delete abajo[c]}});
+const suelta=()=>{for(const k of[...latch]){latch.delete(k);teclas[k].classList.remove('f')}for(const k of[...pic])tec(k,0)};
+// guías: [texto, controles que brillan, ya está?, lo que hace Muéstrame]
+const tap=n=>['tap',n],man=n=>['hold',n],g=(n,s)=>['turn',n,s],t=(k,ms=700)=>['key',k,ms];
+const T={
+'Cambiar el sonido':[0,['Pica EDIT. Se abre la lista de sonidos.',['EDIT'],s=>s.t=='PRESETS',[tap('EDIT')]],['Gira PRESETS para cambiar de sonido.',['PRESETS'],(s,a)=>s.snd!=a.snd,[g('PRESETS',1)]],['Toca una tecla para oírlo.',[9,12,16],(s,a,h)=>h.nota,[t(9),t(12),t(16)]],['Pica EDIT otra vez para editarlo.',['EDIT'],s=>s.t=='EDIT 1',[tap('EDIT')]],['Gira KNOB 2: cambia el punto del sonido que suena.',['KNOB 2'],(s,a)=>s.ed!=a.ed,[g('KNOB 2',6),t(12)]]],
+'Tocar acordes':[0,['Pica SCL. Aquí eliges cómo tocan las teclas.',['SCL'],s=>s.t=='PLAY',[tap('SCL')]],['Gira KNOB 1 a la derecha, a chord.',['KNOB 1'],s=>s.chrd&&!s.gtr,[g('KNOB 1',1)]],['Toca do. Una tecla ya es un acorde.',[7],(s,a,h)=>h.nota&&s.chrd,[t(7,1500)]],['Pica una de las teclas graves: cambian el tipo de acorde. Aquí se queda puesta.',[0,2,4],()=>latch.size>0,[['latch',0]]],['Toca re con esa tecla puesta: ya es otro acorde.',[9],(s,a,h)=>h.nota,[t(9,1500),['suelta']]],['Regresa KNOB 1 a notes y vuelve el teclado normal.',['KNOB 1'],s=>!s.chrd&&!s.gtr,[g('KNOB 1',-1)]]],
+'Rasguear (strum)':[0,['Pica SCL.',['SCL'],s=>s.t=='PLAY',[tap('SCL')]],['Gira KNOB 1 hasta strum. Chord se apaga solo.',['KNOB 1'],s=>s.gtr,[g('KNOB 1',1),g('KNOB 1',1)]],['Toca sol y mira la guitarra.',[14],(s,a,h)=>h.nota,[t(14,1600)]],['Baja un renglón con KNOB 2, a pattern.',['KNOB 2'],(s,a,h)=>h.giro=='KNOB 2',[g('KNOB 2',1)]],['Gira KNOB 1 para elegir un ritmo.',['KNOB 1'],s=>s.pat,[g('KNOB 1',3)]],['Mantén do: el ritmo se toca solo.',[7],(s,a,h)=>h.nota&&s.vis,[t(7,3500)]]],
+'Arpegio':[0,['Mantén ARP casi un segundo: se prende.',['ARP'],s=>s.arp,[man('ARP')]],['Pica ARP para ver sus ajustes.',['ARP'],s=>s.t.startsWith('ARP'),[tap('ARP')]],['Mantén do, y verás la kalimba de ADN. En compu, mantén A, D y G.',[7,11,14],(s,a,h)=>h.nota&&s.vis,[['chord',[7,11,14],3500]]],['Gira KNOB 2: cambia la velocidad.',['KNOB 2'],(s,a)=>s.rate!=a.rate,[g('KNOB 2',1),['chord',[7,11,14],2200]]],['Mantén ARP otra vez: se apaga.',['ARP'],s=>!s.arp,[man('ARP')]]],
+'Hacer una batería':[0,['Gira ALGORITHM hasta la pista 4: es la batería.',['ALGORITHM'],s=>s.sel==3,[g('ALGORITHM',1),g('ALGORITHM',1),g('ALGORITHM',1)]],['Pica SEQ. Ves los pasos del ritmo.',['SEQ'],s=>s.t=='NOTES',[tap('SEQ')]],['Las teclas blancas son los pasos. Pica cuatro.',[0,7,14,21],s=>s.hits>=4,[t(0,150),t(7,150),t(14,150),t(21,150)]],['Las teclas negras eligen el tambor. Pica la tercera.',[5],(s,a,h)=>h.tecla==5,[t(5,200)]],['Pon dos golpes con las blancas.',[4,18],(s,a)=>s.hits>a.hits,[t(4,150),t(18,150)]],['Pica PLAY y suelta todo: sale la batería desde arriba.',['PLAY'],s=>s.play&&s.vis,[tap('PLAY'),['wait',4200]]],['PLAY otra vez para parar.',['PLAY'],s=>!s.play,[tap('PLAY')]]],
+'Grabar':[0,['Pica REC: la pista queda lista para grabar.',['REC'],s=>s.rec,[tap('REC')]],['Pica PLAY: ya está grabando.',['PLAY'],s=>s.play,[tap('PLAY')]],['Toca unas notas.',[7,11,14],(s,a)=>s.notas>a.notas+1,[t(7,250),t(11,250),t(14,350)]],['Pica REC para dejar de grabar. Lo que tocaste se repite.',['REC'],s=>!s.rec,[tap('REC'),['wait',2500]]],['Pica SEQ para ver tus notas.',['SEQ'],s=>s.t=='NOTES',[tap('SEQ')]],['PLAY para parar.',['PLAY'],s=>!s.play,[tap('PLAY')]]],
+'Tempo y compás':[0,['Pica GLO dos veces: mezcla y luego tempo.',['GLO'],s=>s.t=='TEMPO',[tap('GLO'),['wait',400],tap('GLO')]],['Gira KNOB 1: cambia el BPM.',['KNOB 1'],(s,a)=>s.bpm!=a.bpm,[g('KNOB 1',-6)]],['Gira KNOB 4: cambia el compás.',['KNOB 4'],(s,a)=>s.sig!=a.sig,[g('KNOB 4',-1)]],['Mantén PLAY: arranca con metrónomo.',['PLAY'],s=>s.click&&s.play,[man('PLAY')]],['Suelta todo unos segundos y sale el péndulo.',[],s=>s.vis,[['wait',3500]]],['PLAY para parar.',['PLAY'],s=>!s.play,[tap('PLAY')]]],
+'Efectos':[0,['Pica FX: los efectos de esta pista.',['FX'],s=>s.t=='FX'&&!s.layer,[tap('FX')]],['Gira KNOB 1 para elegir uno.',['KNOB 1'],s=>s.fx,[g('KNOB 1',4)]],['Toca una tecla para oírlo.',[7,12],(s,a,h)=>h.nota,[t(12)]],['Doble toque a FX: ahora cada tecla es un efecto en vivo.',['FX'],s=>s.lock,[tap('FX'),tap('FX')]],['Mantén varias teclas, una por una. Cada una tiene su aparato.',[5,8,12,20],(s,a,h)=>h.punch>1,[t(5,900),t(12,900),t(20,900)]],['Pica FX para salir.',['FX'],s=>!s.lock,[tap('FX')]]],
+'Mezclar':[0,['Pica GLO: el volumen de cada pista.',['GLO'],s=>s.t=='MIXER',[tap('GLO')]],['Gira KNOB 1, 2, 3 o 4.',['KNOB 1','KNOB 2','KNOB 3','KNOB 4'],(s,a,h)=>/KNOB/.test(h.giro),[g('KNOB 2',-5),g('KNOB 1',-3)]],['Mantén GLO: el mapa rápido para silenciar pistas desde cualquier menú.',['GLO'],(s,a,h)=>h.capa,[['long','GLO',1800]]]],
+'Guardar':[0,['Pica SAVE: abre directo en tus proyectos.',['SAVE'],s=>s.t=='PROJECT',[tap('SAVE')]],['Otra vez SAVE: tus sonidos guardados.',['SAVE'],s=>s.t=='USER',[tap('SAVE')]],['En el FM-1, mantener SAVE guarda el proyecto. Pica HOME para salir.',['HOME'],s=>s.t=='HOME',[tap('HOME')]]],
+'Ajustes':[0,['Mantén HOME casi un segundo.',['HOME'],s=>s.menu,[man('HOME')]],['Gira KNOB 2 hasta global. Antes estaba en GLO.',['KNOB 2'],s=>s.ms==3,[g('KNOB 2',1),g('KNOB 2',1),g('KNOB 2',1)]],['OCT+ entra.',['OCT+'],s=>s.t=='GLOBAL',[tap('OCT+')]],['OCT- regresa.',['OCT-'],s=>s.t=='HOME',[tap('OCT-')]]]};
+let tour=null,paso=0,a0={},h={},auto=0,fin=0;
+const luz=l=>{document.querySelectorAll('.aqui').forEach(x=>x.classList.remove('aqui'));l.forEach(c=>(typeof c=='number'?teclas[c]:el[c]).classList.add('aqui'))};
+const pinta=()=>{const L=T[tour];if(!L){$('paso').textContent='Elige arriba lo que quieres hacer, o juega libre con el aparato.';$('cuenta').textContent='';$('hazlo').hidden=$('sig').hidden=true;luz([]);return}
+ $('hazlo').hidden=$('sig').hidden=false;if(paso>=L.length){$('paso').textContent='Listo. Sigue jugando o elige otra cosa.';$('cuenta').textContent=tour;$('hazlo').hidden=true;$('sig').textContent='Repetir';luz([]);return}
+ $('sig').textContent='Saltar paso';$('paso').textContent=L[paso][0];$('cuenta').textContent=`${tour}, paso ${paso} de ${L.length-1}`;luz(L[paso][1]);a0=S();h={punch:0,giro:''};fin=0};
+const abre=n=>{auto++;suelta();e.home(T[n][0]);tour=n;paso=1;pinta();document.querySelectorAll('#temas button').forEach(b=>b.setAttribute('aria-pressed',b.textContent==n))};
+Object.keys(T).forEach(n=>{const b=document.createElement('button');b.textContent=n;b.setAttribute('aria-pressed','false');b.onclick=()=>{despierta();if(e)abre(n)};$('temas').append(b)});
+const zz=ms=>new Promise(r=>setTimeout(r,ms));
+const haz=async L=>{const id=++auto;$('hazlo').disabled=true;for(const[c,n,x]of L){if(id!=auto)break;
+ if(c=='tap'){btn(n,1);await zz(90);btn(n,0);await zz(110)}else if(c=='hold'){btn(n,1);await zz(950);btn(n,0);await zz(150)}else if(c=='long'){btn(n,1);await zz(x);btn(n,0)}
+ else if(c=='turn'){for(let i=0;i<Math.abs(x);i++){gira(n,Math.sign(x));h.giro=n;await zz(110)}await zz(250)}else if(c=='key'){tec(n,1);h.tecla=n;await zz(x);tec(n,0);await zz(130)}
+ else if(c=='latch'){baja(n);await zz(500)}else if(c=='suelta')suelta();else if(c=='wait')await zz(n);else if(c=='chord'){n.forEach(k=>tec(k,1));await zz(x);n.forEach(k=>tec(k,0))}}$('hazlo').disabled=false;if(id==auto)h.fin=1};
+$('hazlo').onclick=()=>{despierta();const L=T[tour];if(L&&L[paso])haz(L[paso][3])};
+$('sig').onclick=()=>{if(paso>=T[tour].length)abre(tour);else{paso++;pinta()}};
+for(const n in K)el[n].addEventListener('pointerup',()=>h.giro=n);teclas.forEach((b,k)=>b.addEventListener('pointerdown',()=>h.tecla=k));
+let pp=0;
+const mira=()=>{const s=S();for(const k of pic)if(k>6||!(s.chrd||s.gtr))h.nota=1;if(s.layer)h.capa=1;if(s.punch&&s.punch!=pp)h.punch=(h.punch||0)+1;pp=s.punch;
+ for(let k=0;k<27;k++){const l=e.led(k);teclas[k].classList.toggle('d',l==1);teclas[k].classList.toggle('o',l==2)}el.PLAY.classList.toggle('l',!!s.play);el.REC.classList.toggle('l',!!s.rec);el.ARP.classList.toggle('l',!!s.arp);
+ const L=T[tour];if(L&&paso<L.length&&!$('hazlo').disabled){if(L[paso][2](s,a0,h)){if(!fin)fin=performance.now();else if(performance.now()-fin>450&&(!pic.size||pic.size==latch.size)){paso++;pinta()}}else fin=0}};
+const g2=$('lcd').getContext('2d');let cuad=0;
+const bucle=now=>{requestAnimationFrame(bucle);const dt=Math.min(100,now-last);if(dt<28)return;last=now;
+ if(ctx&&ctx.state=='running'){if(next<ctx.currentTime+.01)next=ctx.currentTime+.05;let c=0;while(next<ctx.currentTime+.11&&c++<8){const n=1024,p=e.audio(n),a=new Float32Array(e.memory.buffer,p,2*n),b=ctx.createBuffer(2,n,FS),l=b.getChannelData(0),r=b.getChannelData(1);for(let i=0;i<n;i++){l[i]=a[2*i]*vol;r[i]=a[2*i+1]*vol}const s=ctx.createBufferSource();s.buffer=b;s.connect(ctx.destination);s.start(next);next+=n/FS}}
+ else{acum+=dt*FS/1000;let n=Math.floor(acum/CT)*CT;acum-=n;while(n>0){const m=Math.min(n,2048);e.audio(m);n-=m}}
+ const p=e.frame(Math.round(dt));g2.putImageData(new ImageData(new Uint8ClampedArray(e.memory.buffer.slice(p,p+230400)),240,240),0,0);if(!(cuad++&1))mira()};
+(async()=>{const b=atob(window.FM1_WASM),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);const o=new Proxy({},{get:()=>()=>0});const r=await WebAssembly.instantiate(u,{wasi_snapshot_preview1:o,env:o});e=r.instance.exports;e._initialize?.();e.init();CT=e.ctl();FS=e.fs();window.__fm={S,haz,T,abre,get p(){return[tour,paso]}};abre('Cambiar el sonido');requestAnimationFrame(bucle)})().catch(x=>{$('paso').textContent='No se pudo abrir el FM-1 en este navegador.';console.error(x)});
+}</script></body></html>

@@ -103,7 +103,7 @@ static int sec_on(void)
     if (ui.home || cur_page()->fam != FAM_EDIT)
         return 0;
     sec_build();
-    return sec.n > 1u;
+    return HZ_SYNTHS && sec.n > 1u;
 }
 static void sec_go(uint32_t k)                          /* to section k: the page last used in it */
 {

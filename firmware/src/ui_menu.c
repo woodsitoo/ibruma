@@ -13,7 +13,7 @@
  * PRESETS scrolls from ABOUT through all credits. ui.menu: 1 list, 2 information. */
 /* ------------------------------------------------------------ menu --- */
 #define MENU_HEAD H_HEAD                 /* the menu's own title strip */
-enum { MI_COLOR, MI_HOLD, MI_LIGHTS,
+enum { MI_COLOR, MI_HOLD, MI_LIGHTS, MI_GLOBAL, MI_SYSTEM, MI_WEIGHTS,
 #if MELODEE_USB_AUDIO
        MI_USB, MI_USB_INPUT, MI_USB_VOLUME,
 #endif
@@ -26,7 +26,7 @@ enum { MI_COLOR, MI_HOLD, MI_LIGHTS,
        MI_MIDI_KNOBS, MI_MIDI_MODE, MI_MIDI_LEARN,
        MI_CLICK, MI_CLICK_LEVEL, MI_COUNTIN, MI_PREVIEW, MI_ADD, MI_AUTOSAVE, MI_PICKER, MI_ACCEL, MI_UISND, MI_HOME_SEL, MI_GLO_SEL, MI_TRACKS, MI_SCREEN, MI_PANEL, MI_ABOUT, MI_DESIGNER, MI_BACK,
        MI_COUNT };
-static const char *const MI_NAME[MI_COUNT] = {"COLOR", "HOLD", "LIGHTS",
+static const char *const MI_NAME[MI_COUNT] = {"COLOR", "HOLD", "LIGHTS", "GLOBAL", "SYSTEM", "WEIGHTS",
 #if MELODEE_USB_AUDIO
                                               "USB AUDIO", "USB INPUT", "USB VOLUME",
 #endif
@@ -570,6 +570,13 @@ static void menu_input(uint32_t oct)                  /* oct: ui_input.c oct_tap
 #if MELODEE_BLE
         case MI_BLE: ble_page_open(); break;
 #endif
+        case MI_GLOBAL: case MI_SYSTEM: case MI_WEIGHTS: {
+            uint32_t p = page_titled(ui.menu_sel == MI_GLOBAL ? "GLOBAL" : ui.menu_sel == MI_SYSTEM ? "SYSTEM" : "WEIGHTS 2");
+            menu_close();
+            ui.page = (uint8_t)p; ui.home = 0;
+            page_entered();
+            break;
+        }
         case MI_PANEL:
             panel_setup();
             ui.force = 1;

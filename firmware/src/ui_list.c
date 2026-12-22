@@ -14,9 +14,8 @@ typedef struct { const char *title; uint8_t pic, n; lrow_t row[16]; } list_t;
 static const list_t LISTS[] = {
     {"SCL", LP_SCALE, 7, {{"SCL", 0}, {"SCALES", 1}, {"SCL", 2}, {"MPC", 0}, {"SCL", 3}, {"SCL", 1}, {"SCL NOTES", 0}}},   /* (MPC: QNT MPC's
                                                                                                     * pad degree) */
-    {"CHORD", LP_GRAPH, 5, {{"CHORD", 0}, {"CHORD", 1}, {"CHORD", 2}, {"CHORD", 3}, {"CHORD 2", 0}}},   /* its piano (mol.c) */
-    {"STRUM", LP_GRAPH, 8, {{"STRUM", 0}, {"STRUM 2", 0}, {"STRUM", 3}, {"STRUM 2", 1}, {"STRUM 2", 2}, {"STRUM 2", 3},
-                            {"STRUM", 1}, {"STRUM", 2}}},   /* the guitar (guitar.c), by use; left alone: its neck (mol.c) */
+    {"PLAY", LP_GRAPH, 13, {{"PLAY", 0}, {"CHORD", 0}, {"CHORD", 1}, {"CHORD", 2}, {"CHORD", 3}, {"CHORD 2", 0}, {"STRUM 2", 0},
+                            {"STRUM", 3}, {"STRUM 2", 1}, {"STRUM 2", 2}, {"STRUM 2", 3}, {"STRUM", 1}, {"STRUM", 2}}},
     {"VOICE", LP_NONE, 9, {{"VOICE", 0}, {"VOICE", 1}, {"VOICE", 2}, {"VOICE", 3}, {"VOICE 2", 0}, {"VOICE 2", 1},
                            {"VOICE 2", 2}, {"VOICE 2", 3}, {"VOICE 3", 0}}},
     {"FM LFO", LP_NONE, 7, {{"FM LFO", 0}, {"FM LFO", 1}, {"FM LFO", 2}, {"FM LFO", 3}, {"FM LFO 2", 0}, {"FM LFO 2", 1},
@@ -59,7 +58,12 @@ static int list_gone(uint32_t i)
     return 0;
 }
 /* list l's rows shown: all but MPC's degree while QNT is not MPC (the page it was on alone, Kerem 2026-10-11) */
-static int list_row_on(const lrow_t *rw) { return !str_eq(rw->page, "MPC") || TSEL->p[P_QUANT] == Q_MPC; }
+static int list_row_on(const lrow_t *rw)
+{
+    if (rw->page[0] == 'C') return TSEL->p[P_CHRD] != 0;
+    if (rw->page[0] == 'S' && rw->page[1] == 'T') return gtr_set[GS_ON];
+    return !str_eq(rw->page, "MPC") || TSEL->p[P_QUANT] == Q_MPC;
+}
 static uint32_t list_n(const list_t *l)
 {
     uint32_t r, n = 0;

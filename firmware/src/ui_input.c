@@ -1235,6 +1235,16 @@ static void edit_param(uint32_t slot, int32_t steps)
         settings_save();
         return;
     }
+    if (pg->id[slot] == G_PLAYM) {
+        static uint8_t last[NTRK];
+        if (TSEL->p[P_CHRD]) last[song.sel % NTRK] = (uint8_t)TSEL->p[P_CHRD];
+        fm1_irq_off();
+        gtr_set[GS_ON] = v == 2;
+        TSEL->p[P_CHRD] = v == 1 ? (last[song.sel % NTRK] ? last[song.sel % NTRK] : CH_SCALE) : 0;
+        if (v == 2 && !gt_was) TSEL->p[P_CHRD] = CH_SCALE;
+        fm1_irq_on();
+        return;
+    }
     if (pg->scope == SC_GLOBAL && pg->id[slot] == G_SIG) {   /* TIME: the patterns take the new bar (meter.c) */
         sig_set((uint32_t)v);
         return;
@@ -2265,6 +2275,21 @@ static void ui_input(void)
         now - (ui.seq_t0 & ~3u) > 700u * 1000u * FM1_TICKS_PER_US;
     uint32_t seq = btn_hold(&ui.seq_t0, B_SEQ, now, !ui.menu && !ui.confirm && !motion_page());
     if (seq_long) seq = BT_HOLD;
+    {
+        static uint32_t arp_t0, play_t0;
+        static uint8_t arp_last[NTRK];
+        if (btn_hold(&arp_t0, B_ARP, now, !ui.menu && !ui.confirm) == BT_HOLD) {
+            track_t *t = TSEL;
+            ui.pg_down &= (uint16_t)~(1u << panel.btn[B_ARP]);
+            if (t->p[P_AMODE]) { arp_last[song.sel % NTRK] = (uint8_t)t->p[P_AMODE]; t->p[P_AMODE] = 0; }
+            else t->p[P_AMODE] = arp_last[song.sel % NTRK] ? arp_last[song.sel % NTRK] : 1;
+            ui_message(t->p[P_AMODE] ? "ARP ON" : "ARP OFF"); ui.force = 1;
+        }
+        if (btn_hold(&play_t0, B_PLAY, now, !ui.menu && !ui.confirm) == BT_HOLD) {
+            settings_click = settings_click == CLICK_ON ? CLICK_OFF : CLICK_ON;
+            ui_message(settings_click ? "CLICK ON" : "CLICK OFF");
+        }
+    }
     uint32_t save = btn_hold(&ui.save_t0, B_SAVE, now, !ui.menu && !ui.confirm);
     uint32_t edit = btn_hold(&ui.edit_t0, B_EDIT, now, !ui.menu && !ui.confirm && !name_on() && !new_on() && !ui.ly);
     uint32_t octup = btn_hold(&ui.oct_t0, B_OCTUP, now, page_sheet() != 0u);   /* held: the page's sheet */

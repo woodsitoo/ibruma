@@ -709,7 +709,7 @@ static int mol_view(void)
     keys = down;
     mol.hot = ui.hot_t;
     full = cur_page()->graph == GR_CHORD &&
-           (gt_on(t) || (cur_page()->id[0] == P_CHRD && t->p[P_CHRD] && !micro_active(t) && !chord_kit(t))) &&
+           (gt_on(t) || ((cur_page()->id[0] == P_CHRD || cur_page()->id[0] == G_PLAYM) && t->p[P_CHRD] && !micro_active(t) && !chord_kit(t))) &&
            (mol.go || fm1_ms - mol.touch > MOL_IDLE);
     if (full != (int)mol.full) {
         mol.full = (uint8_t)full;

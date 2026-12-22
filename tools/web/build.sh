@@ -1,0 +1,1 @@
+cd "$(dirname "$0")/../.."; python3 -m ziglang cc -target wasm32-wasi -O2 -w -Wl,--strip-all -Wl,-z,stack-size=1048576 -Itools/web/shim -I. -Ibuild/gen -Ifirmware/src -mexec-model=reactor -D_WASI_EMULATED_PROCESS_CLOCKS -lwasi-emulated-process-clocks -o build/fm.wasm tools/web/fm1_web.c 2>&1 | grep -E "error|undefined" | head -20; ls -la build/fm.wasm

@@ -607,7 +607,7 @@ static void open_family(uint32_t fam)
     } else if (fam == FAM_SAVE) {
         uint32_t i;
         for (i = 0; i < NPAGES; i++)
-            if (PAGES[i].graph == GR_USER) break;
+            if (PAGES[i].graph == GR_SLOTS) break;
         ui.page = (uint8_t)i;                         /* SAVE enters the sound save screen directly */
     } else {
         ui.page = ui.fam_last[fam] && PAGES[ui.fam_last[fam]].fam == fam && page_visible(ui.fam_last[fam]) ? ui.fam_last[fam]
@@ -616,8 +616,7 @@ static void open_family(uint32_t fam)
     ui.fam_last[fam] = ui.page;
     ui.home = 0;
     page_entered();
-    if (fam == FAM_SAVE && cur_page()->graph == GR_USER)
-        slot_save_sheet();                       /* SAVE: USER; OCT+ then its slot's sheet on Save here (ui_slots.c) */
+    if (0) slot_save_sheet();                       /* SAVE: USER; OCT+ then its slot's sheet on Save here (ui_slots.c) */
 }
 
 /* GLO always enters the mixer from another family. Subsequent taps visit the
@@ -626,9 +625,7 @@ static void open_global(void)
 {
     uint32_t i;
     if (!ui.home && cur_page()->fam == FAM_TRK) {
-        ui.page = (uint8_t)page_first(FAM_GLO);
-    } else if (!ui.home && cur_page()->fam == FAM_GLO) {
-        for (i = ui.page + 1u; i < NPAGES && (PAGES[i].fam != FAM_GLO || !page_visible(i)); i++) {}
+        for (i = ui.page + 1u; i < NPAGES && (PAGES[i].fam != FAM_TRK || !page_visible(i)); i++) {}
         ui.page = (uint8_t)(i < NPAGES ? i : page_first(FAM_TRK));
     } else {
         ui.page = (uint8_t)page_first(FAM_TRK);
