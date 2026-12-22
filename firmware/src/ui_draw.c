@@ -463,7 +463,8 @@ static void col_old_value(uint32_t c, char *ov)          /* the value card c dre
 }
 enum { CS_CARD, CS_RING, CS_CAPTURE };               /* how draw_column draws a knob: CARD, RING: the strip's cell (the
                                                          * large type); CAPTURE: kept for a list's rows, ui_list.c */
-static void list_capture(uint32_t c, const char *label, const char *val, const char *unit, uint16_t vc);
+static void list_capture(uint32_t c, const char *label, const char *val, const char *unit, uint16_t vc, int32_t ratio);
+static uint8_t lcap_opts;                               /* (ui_hz.c) */
 static uint8_t col_style;
 static int32_t card_y = Y_LABEL;                        /* the strip's row (sections' tabs: lower) */
 static uint16_t card_tc[4];                             /* a cell's label colour (0: the track's; the GLO layer: each's) */
@@ -501,7 +502,7 @@ static void draw_column(uint32_t c, const char *label0, const char *val0, const 
     uint32_t n, kn;
     int32_t kid;
     if (col_style == CS_CAPTURE) {                      /* a list's row (ui_list.c) */
-        list_capture(c, label0, val0, unit0, vc);
+        list_capture(c, label0, val0, unit0, vc, ratio);
         fmt_named = 0;
         return;
     }
@@ -945,6 +946,7 @@ static void draw_columns(void)
             else if (fx_names(d))                       /* a rack's KNOB 1: the effect's family (its row names it) */
                 str_cpy(val, FX_FAM_NAME[fx_family(*vp)], sizeof val);
         }
+        lcap_opts = (uint8_t)(d->fmt == F_ENUM && d->max > d->min ? d->max - d->min + 1 : 0);
         draw_column(c, d->names == N_NOTE_FX ? "NOTE" : d->label, val, unit, fx_names(d) && col_style != CS_CAPTURE ? fx_fam_col(fx_family(*vp)) :
                     (cur_page()->scope == SC_CZ1 &&   /* CZ-1: no effect on the tone as it is */
                     !cz_ed_active(cz_patch_of(song.sel % NTRK)->raw, cur_page()->id[c])) ||
@@ -1185,6 +1187,9 @@ static void draw_confirm(void)
     }
 }
 
+static void pv_words(const char *label, const char *val, const char *unit, char *lb, char *v, char *u);
+static void menu_words(char *d, const char *s, uint32_t n);         /* ui_menu.c */
+#include "ui_hz.c"                                      /* hertzzz: pages in discs and bars */
 #include "ui_pages.c"                                   /* the redesign's other pages (R5) */
 #include "ui_list.c"                                    /* list pages */
 #include "ui_popup.c"                                   /* action sheets, pickers */

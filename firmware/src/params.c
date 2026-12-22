@@ -675,7 +675,7 @@ static const page_t PAGES[] = {
                                                                           * (QNT MPC only), not a page of its own */
     {"LIST", FAM_SCL, SC_TRACK, GR_GUIDE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* BRÜMA: the icons, the scale's chords, jazz and R&B
                                                                       * progressions (ui_guide.c) */
-    {"NOTES", FAM_SCL, SC_GLOBAL, GR_NONE, {G_ACCID, 0xFF, 0xFF, 0xFF}},   /* sharps or flats: a row of SCL's list */
+    {"SCL NOTES", FAM_SCL, SC_GLOBAL, GR_NONE, {G_ACCID, 0xFF, 0xFF, 0xFF}},   /* sharps or flats: a row of SCL's list (not "NOTES": SEQ's page, which list_gone would hide) */
     {"EDIT 1", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E0, P_E1, P_E2, P_E3}},
     {"EDIT 2", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E4, P_E5, P_E6, P_E7}},
     {"DRUM SOUND",FAM_EDIT,SC_DRUM,GR_NONE,{0,1,2,3}},

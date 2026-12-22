@@ -8,6 +8,7 @@
  *   CHORD     mol_chord: the chord's notes bonded to its root, and the chords it leads to
  *   STRUM     mol_guitar: the right hand's strokes as a chain, the neck beside it
  * Included by ui_graph.c. */
+#include "mol_glyphs.h"
 #define MOL_W 240
 static uint16_t mol_cov[MOL_W];
 static uint32_t mol_isqrt(uint32_t v)
@@ -228,6 +229,68 @@ static void mp_line(const mol_pen_t *p, int32_t x0, int32_t y0, int32_t x1, int3
     if (ww < 20) ww = 20;                               /* (never thinner than reads) */
     mol_bar16(p->x + x0 * p->r * 16 / 594, p->y + y0 * p->r * 16 / 594, p->x + x1 * p->r * 16 / 594, p->y + y1 * p->r * 16 / 594, ww, p->c);
 }
+/* character g filled in the box w x h round (x, y): its outlines (GL_PT) by the nonzero rule, as the font's */
+static void mp_char(const mol_pen_t *p, uint32_t g, int32_t x, int32_t y, int32_t w, int32_t h)
+{
+    const int8_t *d = GL_PT + GL_AT[g], *end = GL_PT + GL_AT[g + 1u], *c;
+    int32_t px[120], py[120], y0 = 1 << 20, y1 = -(1 << 20), a, b, r, s, lo, hi;
+    int32_t X = p->x + x * p->r * 16 / 594, Y = p->y + y * p->r * 16 / 594, W = w * p->r * 8 / 594, H = h * p->r * 8 / 594;
+    uint32_t n = 0, i, k = 0;
+    uint8_t len[4];
+    for (c = d; c < end && k < 4u; c += 2 + 2 * c[0]) {
+        for (i = 0; i < (uint32_t)c[0] && n < NELEM(px); i++, n++) {
+            int32_t u = c[2u + 2u * i], v = c[3u + 2u * i];
+            u = u * W / 127;
+            v = v * H / 127;
+            px[n] = X + u;
+            py[n] = Y + v;
+            if (py[n] < y0) y0 = py[n];
+            if (py[n] > y1) y1 = py[n];
+        }
+        len[k++] = (uint8_t)c[0];
+    }
+    if (n && mol_rows(y0, y1, &a, &b))
+        for (r = a; r < b; r++) {
+            lo = MOL_W, hi = 0;
+            for (s = 0; s < 4; s++) {
+                int32_t yy = (r - cv_oy) * 16 + 2 + 4 * s, xs[16], wd = 0, j;
+                int8_t dir[16];
+                uint32_t m = 0, at = 0, q;
+                for (q = 0; q < k; at += len[q++])
+                    for (i = 0; i < len[q]; i++) {
+                        uint32_t u = at + i, v = at + (i + 1u) % len[q];
+                        if ((py[u] <= yy) == (py[v] <= yy) || m >= 16u) continue;
+                        xs[m] = px[u] + (px[v] - px[u]) * (yy - py[u]) / (py[v] - py[u]);
+                        dir[m++] = py[u] <= yy ? 1 : -1;
+                    }
+                for (i = 1; i < m; i++)
+                    for (j = (int32_t)i; j > 0 && xs[j - 1] > xs[j]; j--) {
+                        int32_t t = xs[j]; int8_t e = dir[j];
+                        xs[j] = xs[j - 1]; dir[j] = dir[j - 1];
+                        xs[j - 1] = t; dir[j - 1] = e;
+                    }
+                for (i = 0; i + 1u < m; i++) {
+                    wd += dir[i];
+                    if (wd) mol_span(xs[i], xs[i + 1u], &lo, &hi);
+                }
+            }
+            mol_put(r, lo, hi, p->c);
+        }
+}
+/* giant type: figures, note letters and # from x (px), standing on base, em px high; its width */
+static int32_t mol_big(int32_t x, int32_t base, int32_t em, const char *s, uint16_t c)
+{
+    int32_t x0 = x;
+    for (; *s; s++) {
+        uint32_t g = *s >= '0' && *s <= '9' ? (uint32_t)(*s - '0') : *s == '#' ? (uint32_t)GL_SHARP : *s >= 'c' && *s <= 'g' ? (uint32_t)(GL_C + *s - 'c') :
+                     *s == 'a' ? (uint32_t)GL_A : (uint32_t)GL_B;
+        int32_t w = GL_BOX[g][0] * em / 1000, h = GL_BOX[g][1] * em / 1000, dn = *s == 'g' ? h - 555 * em / 1000 : 0;
+        mol_pen_t p = {(x + w / 2) * 16, (base + dn - h / 2) * 16, 594, c};   /* (units: px) */
+        if (cv_w) mp_char(&p, g, 0, 0, w, h);
+        x += w + em / 60;
+    }
+    return x - x0;
+}
 static const int16_t MOL_ARM[5][4][2] = {              /* the drawing's five arms, run on into the middle */
         {{-150, -594}, {144, -594}, {144, 40}, {-150, 40}}, {{501, -293}, {589, -41}, {-20, 146}, {-70, -108}},
         {{459, 412}, {242, 569}, {-120, 78}, {120, -72}}, {{-238, 569}, {-462, 412}, {-120, -72}, {120, 78}},
@@ -408,101 +471,118 @@ static void mol_knobs(const mol_knobs_t *q, uint32_t hot)
 }
 
 /* ----------------------------------------------------------- CHORD --- */
-static struct { uint8_t gen, grow, page, full, row; uint32_t touch, set; } mol;
+static struct { uint8_t go, hot, grow, page, full, row; uint32_t touch, set; } mol;
 static mol_face_t mol_face;                             /* this frame's (mol_view, the graph's signature) */
-/* which of the chord's notes (semitones over its root) each arm of the asterisk is, -1 none: the root up, then
- * clockwise its third (or what stands for it), its fifth, its seventh or sixth, one extension */
-static void mol_arms(uint32_t m, int8_t *arm)
+/* a point of the leaning keyboard (px x 16 from its top left) on the canvas: 7 degrees, turned round (120, 108) */
+static void mol_lean(int32_t x, int32_t y, int32_t *q)
 {
-    static const uint8_t EXT[7] = {2, 9, 5, 6, 8, 1, 3};
-    uint32_t i, used = 1u;
-#define HAS(n) ((m >> (n)) & 1u)
-    arm[0] = 0;
-    arm[1] = HAS(4) ? 4 : HAS(3) ? 3 : HAS(5) ? 5 : HAS(2) ? 2 : -1;
-    arm[2] = HAS(7) ? 7 : HAS(6) ? 6 : HAS(8) ? 8 : -1;
-    arm[3] = HAS(11) ? 11 : HAS(10) ? 10 : HAS(9) ? 9 : -1;
-    arm[4] = -1;
-#undef HAS
-    for (i = 1; i < 4u; i++) if (arm[i] >= 0) used |= 1u << arm[i];
-    for (i = 0; i < 7u && arm[4] < 0; i++)
-        if (((m & ~used) >> EXT[i]) & 1u) arm[4] = (int8_t)EXT[i];
+    x -= 120 * 16;
+    y -= 108 * 16;
+    q[0] = 120 * 16 + (x * 1016 + y * 125) / 1024;
+    q[1] = 108 * 16 + (y * 1016 - x * 125) / 1024;
 }
-/* the chord as hertzzz's asterisk without its face: each arm a note, lit while it is in the chord (an arp: the one
- * sounding, the others faint); its name, its icon; h 208: the whole view, with the chords it leads to down the right
- * side; 124: the panel. Left alone for six seconds, or nothing played yet: the asterisk with its face */
+static void mol_key(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c)   /* 1/16 px */
+{
+    int32_t q[4][2];
+    mol_lean(x, y, q[0]);
+    mol_lean(x + w, y, q[1]);
+    mol_lean(x + w, y + h, q[2]);
+    mol_lean(x, y + h, q[3]);
+    mol_poly((const int32_t (*)[2])q, 4, c);
+}
+/* the notes n (as they sound) on a leaning piano, the hand's STRUM: from the C or F under the lowest, as many white keys
+ * as they need (ten at least), a disc on each, the root's the first colour; an arp: its note's disc whole, the others
+ * small; a strike swells them */
+#define MOL_WHITES(n) (((n) / 12) * 7 + WH_OF[(n) % 12])               /* white keys under note n */
+static void mol_piano(const track_t *t, const uint8_t *note, uint32_t n, uint32_t root)
+{
+    static const uint8_t WH_OF[12] = {0, 1, 1, 2, 2, 3, 4, 4, 5, 5, 6, 6}, BLK[12] = {0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0},
+                         SEMI[7] = {0, 2, 4, 5, 7, 9, 11};
+    uint16_t bed = ux.light ? T_TEXT : T_BG, wk = ux.mono ? T_TEXT : 0xFFFFu, bk = ux.light ? T_TEXT : ux_mix(T_BG, T_TEXT, 17);
+    uint32_t i, lo = note[0], hi = note[0], first, nw, arp = t->arp_note && t->p[P_AMODE];
+    int32_t ww, x, r;
+    const int32_t y0 = 58 * 16, hw = 100 * 16, hb = 60 * 16;
+    for (i = 1; i < n; i++) {
+        if (note[i] < lo) lo = note[i];
+        if (note[i] > hi) hi = note[i];
+    }
+    first = lo - lo % 12u + (lo % 12u >= 5u ? 5u : 0u);
+    nw = (uint32_t)(MOL_WHITES(hi) - MOL_WHITES(first)) + 2u;
+    if (nw < 10u) nw = 10u;
+    ww = 234 * 16 / (int32_t)nw;
+    r = ww * 45 / 100 / 16;
+    if (r > 10) r = 10;
+    if (r < 5) r = 5;
+    mol_key(0, y0 - 32, (int32_t)(nw + 2u) * ww + 64, hw + 64, bed);
+    for (i = 0; i < nw + 2u; i++) mol_key(48 + (int32_t)i * ww, y0, ww - 32, hw, wk);
+    for (i = 1; i < nw + 2u; i++) {                     /* the black ones: left of white i, where there is one */
+        uint32_t w = (uint32_t)MOL_WHITES(first) + i, s = w / 7u * 12u + SEMI[w % 7u] - 1u;
+        if (!BLK[s % 12u]) continue;
+        x = 48 + (int32_t)i * ww - 16 - ww * 31 / 100;
+        mol_key(x - 32, y0 - 32, ww * 62 / 100 + 64, hb + 64, bed);
+        mol_key(x, y0 - 32, ww * 62 / 100, hb + 32, bk);
+    }
+    for (i = 0; i < n; i++) {
+        uint32_t c = note[i] % 12u == root ? 0u : 1u + (i + 2u) % 3u, w = (uint32_t)(MOL_WHITES(note[i]) - MOL_WHITES(first));
+        int32_t q[2], rr = r + mol_face.kick / 8;
+        uint16_t ring = ux.pal == 1u ? T_BG : ux.pal ? mol_col(c) : mol_col(0);
+        uint16_t hub = ux.pal > 1u ? ring : c == 0u || c == 3u ? ring : 0xFFFFu;
+        if (BLK[note[i] % 12u]) mol_lean(48 + (int32_t)w * ww - 16, y0 + hb - 13 * 16, q);
+        else mol_lean(48 + (int32_t)w * ww + (ww - 32) / 2, y0 + hw - 15 * 16, q);
+        if (arp && t->arp_note != note[i] && t->arp_note % 12u != note[i] % 12u) rr = rr * 6 / 10;
+        rr = rr * (10 + mol.grow * 2) / 16;
+        mol_disc16(q[0], q[1], (rr + 2) * 16, bed);
+        mol_disc16(q[0], q[1], rr * 16, ring);
+        if (rr < 5) continue;
+        mol_disc16(q[0], q[1], rr * 12, bed == ring ? wk : ux.light && ux.pal != 1u ? mol_gy() : 0x0000u);
+        mol_disc16(q[0], q[1], rr * 8, hub);
+    }
+}
+/* the chord: its name, its icon, its keys on the piano, the chords it leads to; nothing played yet, or asleep: the
+ * asterisk with its face */
 static void mol_chord(const track_t *t, int32_t h, uint16_t bg)
 {
-    static const int16_t TIP[5][2] = {{-3, -470}, {446, -134}, {284, 402}, {-284, 402}, {-446, -134}};
-    uint32_t k = trk_index(t), i, j, small = h < 200, count, nx, m, root;
-    int32_t cx = small ? 120 : 96, cy = small ? 74 : 128, r = small ? 48 : 71, d, e, rr;
-    int8_t arm[5];
+    uint32_t k = trk_index(t), i, j, count, nx, m = chord_last[k].mask | 1u;
+    int32_t d;
     char b[16];
-    if (!chord_last[k].n || mol_face.idle) {
-        mol_asterisk(120, small ? 68 : 108, small ? 50 : 84, mol_col(0), bg, &mol_face);
+    if (!chord_last[k].n || mol_face.f == FC_SLEEP || h < 200) {
+        mol_asterisk(120, h < 200 ? 68 : 108, h < 200 ? 50 : 84, mol_col(0), bg, &mol_face);
         return;
     }
-    m = chord_last[k].mask | 1u;
-    root = chord_last[k].root % 12u;
-    mol_arms(m, arm);
-    chord_name(b, root, chord_last[k].mask);
+    mol_piano(t, chord_last[k].note, chord_last[k].n, chord_last[k].root % 12u);
+    chord_name(b, chord_last[k].root, chord_last[k].mask);
     mol_chord_low(b);
-    rr = r + r * mol_face.kick / 160;                   /* (a strike: it swells) */
-    for (i = 0; i < 5u; i++) {
-        int32_t q[4][2], x, y, len = arm[i] >= 0 ? 82 + mol.grow * 6 + mol_face.kick / 4 : 100;   /* (a new one grows out) */
-        uint32_t on = arm[i] >= 0, note = (root + (uint32_t)(on ? arm[i] : 0)) % 12u;
-        uint32_t arp = t->arp_note && t->p[P_AMODE], hit = arp && t->arp_note % 12u == note;
-        uint16_t c = !on ? ux_mix(bg, T_TEXT, 20) : !i ? mol_col(0) : ux.pal < 2u ? mol_col(1) :
-                     i < 4u ? mol_col(i) : ux_mix(mol_col(0), T_TEXT, 45);
-        char s[4];
-        if (on && arp && !hit) c = ux_mix(bg, c, 42);
-        for (e = 0; e < 4; e++) {
-            int32_t f = e < 2 ? len : 100;
-            q[e][0] = cx * 16 + 8 + MOL_ARM[i][e][0] * rr * 16 / 594 * f / 100;
-            q[e][1] = cy * 16 + 8 + MOL_ARM[i][e][1] * rr * 16 / 594 * f / 100;
-        }
-        mol_poly((const int32_t (*)[2])q, 4, c);
-        if (!on) continue;
-        str_cpy(s, N_NOTE[note], sizeof s);
-        mol_chord_low(s);
-        x = cx + TIP[i][0] * rr / 594 * len / 100;
-        y = cy + TIP[i][1] * rr / 594 * len / 100;
-        mol_text_c(x, y, small ? TY_LB : TY_TX, s, mol_on(c));
-    }
-    mol_disc(cx, cy, r * 31 / 100, bg);
-    mol_disc(cx, cy, r * 23 / 100 + mol_face.kick / 5, mol_col(0));
-    if (small) cv_free_text(10, 4, TY_TX, b, T_TEXT, bg, 200);
-    else {
-        const aafont_t *f = text_w(TY_HR, b) <= 178 && text_has(TY_HR, b) ? TY_HR : TY_VL;
+    {
+        const aafont_t *f = text_w(TY_HR, b) <= 186 && text_has(TY_HR, b) ? TY_HR : TY_VL;
         cv_over = 1;
         cv_text_on(8, f == TY_HR ? -7 : 0, f, b, T_TEXT, T_BG);
         cv_over = 0;
     }
-    mol_icon(bv_kind(m), small ? 224 : 215, small ? 15 : 22, small ? 18 : 32, mol_col(0), bg);   /* what it feels like */
-    if (small) return;
+    mol_icon(bv_kind(m), 217, 22, 32, mol_col(0), bg);  /* what it feels like */
     d = bv_degree(t, chord_last[k].root, &count);     /* where it wants to go: the strongest first */
     nx = bv_next(d, count);
-    {
+    if (nx) {
         uint32_t ord[3], o = 0, fst = count == 7u && d >= 0 ? BV_FIRST[d] : 99u;
+        int32_t w[3], sum = 0, x = 20, gap;
+        char nm[3][12];
         if (fst < count) ord[o++] = fst;
         for (i = 0; i < count && o < 3u; i++) if ((nx >> i) & 1u && i != fst && (int32_t)i != d) ord[o++] = i;
         for (j = 0; j < o; j++) {
             uint32_t mask = scale_mask(t), p, c = 0;
-            int32_t y = 72 + (int32_t)j * 49, w;
-            uint16_t col = j ? T_TEXT : mol_col(0);
-            char nm[12];
             for (p = 0; p < 12u; p++) if (((mask >> p) & 1u) && c++ == ord[j]) break;
-            chord_name(nm, (uint32_t)(t->p[P_ROOT] + (int32_t)p), bv_deg_mask(t, ord[j]));
-            mol_chord_low(nm);
-            w = text_w(TY_TX, nm);
-            if (w > 34) {                               /* (a long name: a pill to the edge) */
-                int32_t x1 = 236, x0 = x1 - text_w(TY_LB, nm) - 18;
-                if (x1 - x0 < 42) x0 = x1 - 42;
-                mol_pill(x0, x1, y, 34, col);
-                mol_text_c((x0 + x1) / 2, y, TY_LB, nm, j ? T_BG : mol_on(col));
-            } else {
-                mol_disc(215, y, 21, col);
-                mol_text_c(215, y, TY_TX, nm, j ? T_BG : mol_on(col));
-            }
+            chord_name(nm[j], (uint32_t)(t->p[P_ROOT] + (int32_t)p), bv_deg_mask(t, ord[j]));
+            mol_chord_low(nm[j]);
+            w[j] = text_w(TY_TX, nm[j]) + 20;
+            if (w[j] < 38) w[j] = 38;
+            sum += w[j];
+        }
+        gap = o > 1u ? (212 - sum) / (int32_t)(o - 1u) : 0;
+        mol_bar(20, 191, 240, 191, 4 * 16, mol_gy());
+        for (j = 0; j < o; j++, x += w[j - 1u] + gap) {
+            uint16_t c = j ? T_TEXT : mol_col(0);
+            mol_pill(x - 3, x + w[j] + 3, 191, 34, T_BG);
+            mol_pill(x, x + w[j], 191, 30, c);
+            mol_text_c(x + w[j] / 2, 191, TY_TX, nm[j], j ? T_BG : mol_on(c));
         }
     }
 }
@@ -607,34 +687,40 @@ static uint32_t mol_guitar_sig(void)
 }
 
 /* ------------------------------------------------- the whole view --- */
-/* SCL's CHORD (keys on) and STRUM (on): a knob turned, or the page just entered: its settings; left alone, the molecule
- * under the header, all of it (rows 32 .. 239). The page's draw asks each frame; 1 = the molecule is shown */
+/* SCL's CHORD (CHRD on) and STRUM (on) alone have one: their menus while a knob turns; a key played brings the picture at
+ * once, left alone it comes by itself; the next turn brings the menu back. The page's draw asks each frame; 1 = shown */
 #define MOL_Y 32
 #define MOL_H 208
-#define MOL_IDLE 2600u
+#define MOL_IDLE 3000u
 static int mol_view(void)
 {
-    static uint32_t sig;
+    static uint32_t sig, keys;
     const track_t *t = TSEL;
-    int gtr = cur_page()->id[0] == G_GTR || cur_page()->id[0] == G_GTR + GS_PAT, full;
-    uint32_t s, chord;
-    if (ui.hot_t || mol.page != ui.page + 1u || mol.row != song.sel) {
+    int full;
+    uint32_t s, chord, down = fm1_in.notes, hit = mol_life.hit;
+    mol_face = mol_face_now(t);
+    if ((ui.hot_t && (ui.hot_t > mol.hot || ui.hot_t >= 39u)) || mol.page != ui.page + 1u || mol.row != song.sel) {
         mol.page = (uint8_t)(ui.page + 1u);
         mol.row = song.sel;
         mol.touch = fm1_ms;
-    }
-    full = cur_page()->graph == GR_CHORD && (gt_on(t) || (!gtr && chord_keys_on(t) && !micro_active(t) && !chord_kit(t))) &&
-           fm1_ms - mol.touch > (gtr ? MOL_IDLE + 1400u : MOL_IDLE);
+        mol.go = 0;
+    } else if ((down & ~keys) || (mol_life.hit != hit && !t->p[P_AMODE] && !song.playing && !gt.run))
+        mol.go = 1;                                     /* (a key here, or a note over MIDI; an arp's own do not count) */
+    keys = down;
+    mol.hot = ui.hot_t;
+    full = cur_page()->graph == GR_CHORD &&
+           (gt_on(t) || (cur_page()->id[0] == P_CHRD && t->p[P_CHRD] && !micro_active(t) && !chord_kit(t))) &&
+           (mol.go || fm1_ms - mol.touch > MOL_IDLE);
     if (full != (int)mol.full) {
         mol.full = (uint8_t)full;
         ui.force = 1;
     }
     if (!full) return 0;
-    mol_face = mol_face_now(t);
     chord = chord_last[song.sel].root * 4099u + chord_last[song.sel].mask;
     if (chord != mol.set) mol.set = chord, mol.grow = 0;   /* a new chord: its discs grow in */
     else if (mol.grow < 3u) mol.grow++;
     s = chord + mol.grow * 31u + ux.gen * 977u + ux.pal * 31337u + song.sel * 7u + (uint32_t)TSEL->p[P_ROOT] * 613u + scale_mask(t) * 104729u;
+    for (chord = 0; chord < chord_last[song.sel].n; chord++) s = s * 33u + chord_last[song.sel].note[chord];
     s = gt_on(t) ? s + mol_guitar_sig() : s + t->arp_note * 257u;
     s += mol_face_sig(&mol_face) * 2654435761u;
     if (!ui.force && s == sig) return 1;

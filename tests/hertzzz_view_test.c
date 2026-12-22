@@ -82,8 +82,12 @@ int main(int argc, char **argv)
     bad += check("CHORD entered: its settings", !mol.full);
     idle_s(5000); shot("chord-rest");
     bad += check("  left alone: the whole view, the asterisk", mol.full && count_of(mol_col(0), 40, 60, 200, 180) > 800u);
+    turn(EN_K2, 1); draws(3); shot("chord-list");
+    turn(EN_K2, -1); draws(3);
+    bad += check("  a knob: the menu again", !mol.full);
     key_down(7); events_block(CTL); draws(8); shot("chord-c");
-    bad += check("  a chord: its root the arm up, its notes the others", count_of(mol_col(0), 70, 80, 125, 180) > 700u && count_of(mol_col(1), 60, 110, 180, 230) > 700u);
+    bad += check("  a key played: the picture without waiting", mol.full);
+    bad += check("  a key: the piano at once, the discs on its keys", count_of(mol_hub(1), 0, 110, 240, 200) > 4000u && count_of(mol_col(0), 0, 110, 240, 200) > 300u);
     key_up(7); events_block(CTL);
     key_down(1); key_down(14); events_block(CTL); draws(8); shot("chord-7");
     key_up(14); key_up(1); events_block(CTL);
@@ -98,19 +102,10 @@ int main(int argc, char **argv)
         for (i = 0; i < NELEM(F); i++) {
             ok &= mol_face_of(F[i].m) == F[i].f;
             chord_last[0].mask = F[i].m; chord_last[0].gen++; chord_last[0].root = (uint8_t)(48u + i);
+            for (chord_last[0].n = 0, k = 0; k < 12u; k++) if ((F[i].m >> k) & 1u && chord_last[0].n < CHORD_MAX) chord_last[0].note[chord_last[0].n++] = (uint8_t)(48u + i + k);
             mol_life.quiet = fm1_ms; mol.touch = fm1_ms - 9000u; ui.hot_t = 0;
             for (k = 0; k < 6u; k++) { mol_life.hit = fm1_ms - 60u * k; if (fm1_ms % 3700u < 130u) fm1_ms += 200u; mol_life.quiet = fm1_ms; draws(1);
                 snprintf(nm, sizeof nm, "face-%s-%u", F[i].n, k); shot(nm); }
-        }
-        {
-            int8_t r[5];
-            uint32_t good = 1;
-            mol_arms(0x891, r); good &= r[1] == 4 && r[2] == 7 && r[3] == 11 && r[4] == -1;   /* maj7 */
-            mol_arms(0x081, r); good &= r[1] == -1 && r[2] == 7 && r[3] == -1 && r[4] == -1;  /* power */
-            mol_arms(0x249, r); good &= r[1] == 3 && r[2] == 6 && r[3] == 9 && r[4] == -1;    /* dim7 */
-            mol_arms(0x095, r); good &= r[1] == 4 && r[2] == 7 && r[3] == -1 && r[4] == 2;    /* add9 */
-            mol_arms(0x4A5, r); good &= r[1] == 5 && r[2] == 7 && r[3] == 10 && r[4] == 2;    /* 9sus4 */
-            bad += check("the arms: root, third, fifth, seventh, extension", good);
         }
         bad += check("the asterisk: its own face, > < for a power chord alone", ok);
         idle_s(13000); shot("face-sleep");

@@ -12,8 +12,9 @@ typedef struct { const char *page; uint8_t slot; } lrow_t;
 enum { LP_NONE, LP_SCALE, LP_GRAPH };
 typedef struct { const char *title; uint8_t pic, n; lrow_t row[16]; } list_t;
 static const list_t LISTS[] = {
-    {"SCL", LP_SCALE, 7, {{"SCL", 0}, {"SCALES", 1}, {"SCL", 2}, {"MPC", 0}, {"SCL", 3}, {"SCL", 1}, {"NOTES", 0}}},   /* (MPC: QNT MPC's
+    {"SCL", LP_SCALE, 7, {{"SCL", 0}, {"SCALES", 1}, {"SCL", 2}, {"MPC", 0}, {"SCL", 3}, {"SCL", 1}, {"SCL NOTES", 0}}},   /* (MPC: QNT MPC's
                                                                                                     * pad degree) */
+    {"CHORD", LP_GRAPH, 5, {{"CHORD", 0}, {"CHORD", 1}, {"CHORD", 2}, {"CHORD", 3}, {"CHORD 2", 0}}},   /* its piano (mol.c) */
     {"STRUM", LP_GRAPH, 8, {{"STRUM", 0}, {"STRUM 2", 0}, {"STRUM", 3}, {"STRUM 2", 1}, {"STRUM 2", 2}, {"STRUM 2", 3},
                             {"STRUM", 1}, {"STRUM", 2}}},   /* the guitar (guitar.c), by use; left alone: its neck (mol.c) */
     {"VOICE", LP_NONE, 9, {{"VOICE", 0}, {"VOICE", 1}, {"VOICE", 2}, {"VOICE", 3}, {"VOICE 2", 0}, {"VOICE 2", 1},
@@ -31,7 +32,6 @@ static const list_t LISTS[] = {
 static struct { uint8_t row, first, page; uint32_t sig; } lst;
 static void vlist_open(uint8_t page, uint8_t slot);     /* ui_popup.c */
 static void edit_param(uint32_t slot, int32_t steps);   /* ui_input.c */
-static struct { char label[12], val[16], unit[8]; uint16_t vc; uint8_t on; } lcap[4];   /* (CS_CAPTURE) */
 
 static uint32_t page_titled(const char *t)              /* the page of that title, NPAGES none */
 {
@@ -92,7 +92,9 @@ static const struct { const char *k, *w; } LIST_WORDS[] = {
     {"HOLD", "Hold"}, {"ROOT", "Root"}, {"SCL", "Scale"}, {"CUT", "Cutoff"}, {"RES", "Resonance"}, {"DRV", "Drive"},
     {"MODW", "Mod wheel"}, {"VEL", "Velocity"}, {"AT", "Aftertouch"}, {"EXPR", "Expression"}, {"RAND", "Random"},
     {"ENV", "Envelope"}, {"KEY", "Key"}, {"SLEW", "Slew"}, {"SHP", "Shape"}, {"CHO", "Chorus"}, {"DLY", "Delay"},
-    {"REV", "Reverb"}, {"DIST", "Distortion"}, {"RATE", "Rate"}};
+    {"REV", "Reverb"}, {"PHS", "Phase"}, {"BUDG", "Voices"}, {"CLK", "Clock"}, {"ROUT", "Routing"}, {"LEN", "Length"},
+    {"DIV", "Speed"}, {"OCT", "Octaves"}, {"ATK", "Attack"}, {"DEC", "Decay"}, {"DECY", "Decay"}, {"SUS", "Sustain"}, {"REL", "Release"},
+    {"PATRN", "Pattern"}, {"STEPS", "Steps"}, {"DIR", "Stroke"}, {"DIST", "Distortion"}, {"RATE", "Rate"}};
 static void list_words(char *d, const char *label, uint32_t n)
 {
     uint32_t i;
@@ -127,15 +129,6 @@ static void list_cap(const lrow_t *rw, char *label, char *val, uint16_t *vc)
         str_cpy(val + str_len(val), lcap[c].unit, 8);
     }
     *vc = lcap[c].vc;
-}
-static void list_capture(uint32_t c, const char *label, const char *val, const char *unit, uint16_t vc)
-{
-    c &= 3u;
-    str_cpy(lcap[c].label, label, sizeof lcap[c].label);
-    str_cpy(lcap[c].val, val, sizeof lcap[c].val);
-    str_cpy(lcap[c].unit, unit, sizeof lcap[c].unit);
-    lcap[c].vc = vc;
-    lcap[c].on = label[0] || val[0];
 }
 
 /* KNOB 2 the row, KNOB 1 its value (the row's page edits it, as if it were shown) */
