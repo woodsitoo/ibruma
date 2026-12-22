@@ -145,6 +145,10 @@ static void hz_vals_draw(int32_t h)
         uint16_t col = lcap[c].vc == T_DIM ? T_DIM : c == hot ? hz_ct() : T_TEXT;
         const aafont_t *f = TY_TX;
         if (!lcap[c].on) continue;
+        if (text_w(TY_LB, lcap[c].label) > 55) {             /* a word that has a short one, before it is cut */
+            if (str_eq(lcap[c].label, "velocity")) lcap[c].label[3] = 0;
+            else if (str_eq(lcap[c].label, "resonance")) lcap[c].label[4] = 0;
+        }
         for (l = str_len(lcap[c].label); l > 3u && text_w(TY_LB, lcap[c].label) > 55; l--) lcap[c].label[l - 1u] = 0;
         cv_free_text(x, 0, TY_LB, lcap[c].label, c == hot ? hz_ct() : T_MID, T_BG, 56);
         if (bin >= 0) { hz_switch(x + 40, 31, bin); continue; }

@@ -65,63 +65,65 @@ static void browser_top(uint32_t cur, uint32_t total)
     cv_blit(0, 0);
 }
 
-/* the sounds: the one shown in a card, two before and two after (near: secondary, far: dim); the place as a bar at the
- * right edge. The loaded sound out of the list: the list's first, its card untinted */
+/* the sounds: the one shown huge in a band of the first colour with its star, two before and two after it, fading; the
+ * lists (KNOB 1) along the foot, the one shown lit, the sound's place at the right */
+static struct { uint32_t m, at, total; int fav, out; } brd;
+static void browser_words(char *d, uint32_t n)
+{
+    uint32_t k, src = preset_at(n, &k);
+    char tag[6], nm[16], w[20];
+    entry_label(src, k, tag, nm);
+    menu_words(w, nm[0] ? nm : tag, sizeof w);
+    mol_low(d, w, 20);
+}
+static void browser_paint(int32_t h)
+{
+    int32_t r, x;
+    uint32_t i;
+    char b[20];
+    if (!brd.total) hz_text(120, 84, TY_TX, brd.m == LM_FAV ? "no favourites" : brd.m == LM_RECENT ? "nothing loaded yet" : "no sounds", T_MID, 2);
+    else {
+        uint16_t bg = brd.out ? T_LINE : hz_c(), ink = brd.out ? T_TEXT : mol_on(bg);
+        for (r = -2; r <= 2; r++) {
+            int32_t n = (int32_t)brd.at + r, y = r < 0 ? (r + 2) * 26 + 13 : 124 + (r - 1) * 26 + 13;
+            if (!r || n < 0 || n >= (int32_t)brd.total) continue;
+            browser_words(b, (uint32_t)n);
+            hz_text(12, y, TY_TX, b, ux_mix(T_BG, T_TEXT, r == -1 || r == 1 ? 78 : 45), 0);
+        }
+        cv_rect(0, 56, 240, 62, bg);
+        browser_words(b, brd.at);
+        {
+            const aafont_t *f = text_w(TY_HR, b) <= 186 ? TY_HR : text_w(TY_VL, b) <= 186 ? TY_VL : ty_fit(TY_TX, b, 186);
+            hz_text(12, 86, f, b, ink, 0);
+        }
+        if (brd.fav) mol_asterisk(216, 88, 13, ink, bg, &(mol_face_t){0});
+        else mol_disc(216, 88, 4, ink);
+    }
+    for (i = 0, x = 12; i < 4u; i++) {                  /* the list shown and the next ones */
+        mol_low(b, browser_list_name((brd.m + i) % LM_N), sizeof b);
+        if (x + text_w(TY_LB, b) > 176) break;
+        x += hz_text(x, h - 12, TY_LB, b, i ? T_MID : hz_ct(), 0) + 12;
+    }
+    if (brd.total) {
+        fmt_int(b, (int32_t)brd.at + 1);
+        str_cpy(b + str_len(b), "/", 2);
+        fmt_int(b + str_len(b), (int32_t)brd.total);
+        hz_text(232, h - 12, TY_LB, b, T_TEXT, 1);
+    }
+}
 static void browser_list(uint32_t cur, uint32_t total)
 {
-    uint32_t m = list_mode(), out = cur >= total, at = out ? 0u : cur, k, src, sig;
-    int pending = browse_pending(), fav = browser_shown_fav();
-    const aafont_t *tf = TY_TX, *lf = TY_LB;
-    int32_t r, top, h = 240 - BR_BODY_Y - 2;
-    char tag[6], nm[16];
-    sig = at * 7u + total * 131u + m * 1031u + (uint32_t)pending * 3u + out * 17u + (uint32_t)fav * 5u +
+    uint32_t sig;
+    brd.m = list_mode();
+    brd.out = cur >= total;
+    brd.at = brd.out ? 0u : cur;
+    brd.total = total;
+    brd.fav = browser_shown_fav();
+    sig = brd.at * 7u + total * 131u + brd.m * 1031u + (uint32_t)browse_pending() * 3u + (uint32_t)brd.out * 17u + (uint32_t)brd.fav * 5u +
           song.sel * 11u + up_gen * 7919u + ux.gen * 977u + ux.pal * 31u;
-    if (!ui.force && sig == brv.list)
-        return;
+    if (!ui.force && sig == brv.list) return;
     brv.list = sig;
-    for (top = 0; top < h; top += 124) {                /* (in two slices: a canvas holds 124 rows) */
-        int32_t sh = h - top < 124 ? h - top : 124;
-        for (uint32_t band = 0; band < (uint32_t)((uint32_t)sh); band += CV_MAX / (240)) {
-            cv_begin_band(240,(uint32_t)sh,T_BG,band);
-            cv_oy = -top;
-            if (!total) {
-                cv_text_c(120, ty_y(h / 2, tf), tf, m == LM_FAV ? "No favourites" : m == LM_RECENT ? "Nothing loaded yet" :
-                          "No sounds", T_MID, T_BG);
-            } else {
-                for (r = -2; r <= 2; r++) {                 /* rows -2 -1 (the card) +1 +2 */
-                    int32_t n = (int32_t)at + r, y = r < 0 ? (r + 2) * BR_ROW : 2 * BR_ROW + BR_CARD + (r - 1) * BR_ROW;
-                    if (n < 0 || n >= (int32_t)total)
-                        continue;
-                    uint16_t hc;                            /* (each engine its shade of the track's colour) */
-                    src = preset_at((uint32_t)n, &k);
-                    hc = T_KNOB(eng_rank(src_engine(src, k)));
-                    entry_label(src, k, tag, nm);
-                    if (src == ENGI_PROPHET)                /* (the Prophet's own name, whole) */
-                        str_cpy(nm, eng_preset(ENGINES[ENGI_PROPHET], k)->name, sizeof nm);
-                    if (!r) {                               /* the card: the name, its engine, its star */
-                        uint16_t bg = out ? T_SURF : ux_row_sel(hc), gi = ux.gloss && !out;   /* (CLASSIC: white on blue) */
-                        uint32_t e = src_engine(src, k);
-                        y = 2 * BR_ROW;
-                        cv_rrect(BOX_X, y, BOX_W, BR_CARD - 2, 8, bg, T_BG);
-                        cv_free_text(12, ty_y(y + 18, ty_fit(tf, nm[0] ? nm : tag, 196)), ty_fit(tf, nm[0] ? nm : tag, 196),
-                                     nm[0] ? nm : tag, out ? T_MID : gi ? T_INK : T_TEXT, bg, 196);
-                        cv_text_on(12, ty_y(y + 42, lf), lf, ENGINES[eng_idx(e)]->name, out ? T_MID : gi ? T_INK : hc, bg);
-                        cv_icon_mid(212, y + 42, 16, fav ? ICON_X_STAR : ICON_X_STAR_O, gi ? T_INK : fav ? hc : T_DIM, bg);
-                        continue;
-                    }
-                    cv_free_text(12, ty_y(y + BR_ROW / 2 - 1, ty_fit(tf, nm[0] ? nm : tag, 220)), ty_fit(tf, nm[0] ? nm : tag, 220),
-                                 nm[0] ? nm : tag, ux_mix(T_BG, hc, r == -1 || r == 1 ? 78 : 45), T_BG, 220);
-                }
-                cv_rect(238, 0, 2, h, T_LINE);              /* the place */
-                {
-                    int32_t th = 24, ty = total > 1u ? (int32_t)at * (h - th) / (int32_t)(total - 1u) : 0;
-                    cv_rect(238, ty, 2, th, out ? T_MID : T_THEME);
-                }
-            }
-            cv_oy = 0;
-            cv_blit_band(0, (uint32_t)(BR_BODY_Y + top));
-        }
-    }
+    hz_paint(BR_BODY_Y, 240 - BR_BODY_Y, browser_paint);
 }
 
 static void browser_draw(void)
@@ -129,7 +131,8 @@ static void browser_draw(void)
     uint32_t total, cur = preset_pos(&total);
     if (ui.force)                                       /* (the canvases cover the rest) */
         lcd_fill(0, BR_TOP_H, 240, BR_BODY_Y - BR_TOP_H, T_BG);
-    browser_top(cur, total);
+    if (ui.msg_t || (browse_pending() && brw.x > 1u)) browser_top(cur, total);   /* (a message, a fast turn) */
+    else { if (brv.top) { brv.top = 0; ui.head_sig = ~0u; } draw_head(); }
     browser_list(cur, total);                           /* (the busiest last: the SPI sends it during the next frame) */
 }
 

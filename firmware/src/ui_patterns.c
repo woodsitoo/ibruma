@@ -98,7 +98,7 @@ static uint32_t fnv1(uint32_t h, uint32_t v) { return (h ^ v) * 16777619u; }
 #define PT_ROW_H 38
 #define PT_SONG_Y (PT_ROW_Y + 4 * PT_ROW_H)             /* the song: 202 .. 239 */
 #define PT_COLS 8u                                      /* a page of patterns (a part's 16: two) */
-#define PT_CELL_X(b) (30 + 26 * (int32_t)((b) % PT_COLS))   /* a cell: 23 x 32 at row y 2 */
+#define PT_CELL_X(b) (52 + 25 * (int32_t)((b) % PT_COLS))   /* a pattern's disc on its track's line */
 static struct { uint32_t num, row[NTRK], prog[NTRK], song, focus; } ptv;
 
 /* the pattern a track's row is about: the one waiting for the bar, else the one playing */
@@ -117,40 +117,15 @@ static uint32_t pt_page(void)
     ptv.focus = sig;
     return ui.pt_page;
 }
-static uint32_t pt_prog(const track_t *t)               /* px through the pattern playing (of 17), 0 stopped */
+static uint32_t pt_prog(const track_t *t)               /* how far through the pattern playing (of 16), 0 stopped */
 {
     uint32_t len = (uint32_t)t->p[P_SLEN];
-    return song.playing && len ? (t->seq_idx % len + 1u) * 17u / len : 0u;
-}
-static void pt_prog_bar(int32_t x, int32_t y, uint32_t prog, uint16_t tc)   /* at the playing cell's foot */
-{
-    uint16_t tr = ux_mix(tc, T_BG, 35);
-    cv_rrect(x, y, 17, 3, 1, tr, tc);
-    cv_rrect(x, y, prog < 2u ? 2 : (int32_t)prog, 3, 1, T_BG, tr);
-}
-/* pattern b's notes as three bars, its thirds (up to 14 px; none: a dot) */
-static void pt_bars(uint32_t k, uint32_t b, int32_t x, int32_t y, uint16_t c)
-{
-    uint32_t len, div, i, n[3] = {0, 0, 0}, m = 1;
-    pattern_t p;
-    pattern_read(k, b, &p);
-    const step_t *s = p.step;
-    len = (uint32_t)p.timing[0]; div = (uint32_t)p.timing[1];
-    len = len > NSTEP ? NSTEP : len ? len : 1u;
-    for (i = 0; i < len; i++)
-        if (step_on(&s[i]))
-            n[i * 3u / len]++;
-    for (i = 0; i < 3u; i++)
-        if (n[i] > m) m = n[i];
-    for (i = 0; i < 3u; i++) {
-        int32_t h = n[i] ? 4 + (int32_t)(n[i] * 10u / m) : 2;
-        cv_rrect(x + 5 + 5 * (int32_t)i, y + 26 - h, 3, h, 1, c, T_SURF);
-    }
+    return song.playing && len ? (t->seq_idx % len + 1u) * 16u / len : 0u;
 }
 /* the page's eight numbers (1 .. 8, 9 .. 16); two pages: their dots over the tracks' numerals, the page's a pill */
 static void pt_numbers(uint32_t pg)
 {
-    uint32_t b, two = trk_npat(pt_track()) > PT_COLS, sig = ux.gen * 977u + ux.pal * 31u + 1u + 2u * two + 4u * pg;
+    uint32_t b, two = trk_npat(pt_track()) > PT_COLS, sig = ux.gen * 977u + ux.pal * 31u + 1u + 2u * two + 4u * pg + 64u * trk[pt_track()].pattern;
     int32_t x;
     if (!ui.force && sig == ptv.num)
         return;
@@ -158,7 +133,8 @@ static void pt_numbers(uint32_t pg)
     cv_begin(240, PT_ROW_Y - PT_NUM_Y, T_BG);
     for (b = pg * PT_COLS; b < pg * PT_COLS + PT_COLS; b++) {
         char n[3] = {(char)('0' + (b + 1u) / 10u), (char)('0' + (b + 1u) % 10u), 0};
-        cv_text_c(PT_CELL_X(b) + 11, ty_y((PT_ROW_Y - PT_NUM_Y) / 2, TY_LB), TY_LB, b < 9u ? n + 1 : n, T_MID, T_BG);
+        cv_text_c(PT_CELL_X(b), ty_y((PT_ROW_Y - PT_NUM_Y) / 2, TY_LB), TY_LB, b < 9u ? n + 1 : n,
+                  b == trk[pt_track()].pattern ? hz_ct() : T_MID, T_BG);
     }
     for (b = 0, x = 4; two && b < NPAT / PT_COLS; b++) {   /* (as the header's, head_pages: over the numerals) */
         int32_t w = b == pg ? 12 : 6;
@@ -170,63 +146,41 @@ static void pt_numbers(uint32_t pg)
 static void pt_row(uint32_t k, uint32_t pg)
 {
     const track_t *t = &trk[k];
-    uint16_t tc = t->p[P_MUTE] ? T_DIM : T_TRK(k);
     uint32_t b, on = t->pattern / PT_COLS == pg, prog = on ? pt_prog(t) : 0u, sel = k == song.sel, h;
     uint32_t off = !on || (t->pattern_next < NPAT && t->pattern_next / PT_COLS != pg);   /* (on the other page) */
     int32_t y0 = PT_ROW_Y + (int32_t)(k % NPART) * PT_ROW_H;
-    char n[2] = {(char)('1' + k), 0};
     h = fnv1(fnv1(fnv1(2166136261u, steps_hash(t)), t->pattern_gen), t->pattern + 16u * t->pattern_next + 8192u * sel +
             16384u * (uint32_t)(t->p[P_MUTE] != 0) + 65536u * (uint32_t)t->p[P_SLEN]);
     h = fnv1(h, ux.gen * 977u + ux.pal * 31u + (uint32_t)song.playing + 2u * pg);
     if (ptc_on() && k == ui.ptc_to)                     /* Copy to: where it goes */
         h = fnv1(h, 1u + ui.ptc_src + 16u * ui.ptc_dst);
-    if (!ui.force && h == ptv.row[k]) {
-        if (prog != ptv.prog[k]) {                      /* playing: the bar at the cell's foot only */
-            ptv.prog[k] = prog;
-            cv_begin(17, 3, tc);
-            pt_prog_bar(0, 0, prog, tc);
-            cv_blit((uint32_t)(PT_CELL_X(t->pattern) + 3), (uint32_t)(y0 + 2 + 25));
-        }
-        return;
-    }
+    h = fnv1(h, prog);
+    if (!ui.force && h == ptv.row[k]) return;
     ptv.row[k] = h;
-    ptv.prog[k] = prog;
-    cv_begin(240, PT_ROW_H, T_BG);
-    if (sel) {                                          /* the track: its numeral in a chip, the selected one filled */
-        cv_rrect(2, 2, 24, 32, 6, tc, T_BG);
-        cv_text_c(14, ty_y(18, TY_TX), TY_TX, n, T_INK, tc);
-    } else {
-        cv_rrect(2, 2, 24, 32, 6, tc, T_BG);
-        cv_rrect(4, 4, 20, 28, 4, T_BG, tc);
-        cv_text_c(14, ty_y(18, TY_TX), TY_TX, n, tc, T_BG);
-    }
-    if (off)                                            /* its pattern on the other page: a tick on that side */
-        cv_rrect(pg ? 27 : 236, 12, 2, 12, 1, tc, T_BG);
-    for (b = pg * PT_COLS; b < pg * PT_COLS + PT_COLS && b < trk_npat(k); b++) {
-        int32_t x = PT_CELL_X(b), y = 2;
-        int dst = ptc_on() && k == ui.ptc_to && b == ui.ptc_dst;
-        if (dst)                                        /* Copy to: the place, framed in the theme's colour */
-            cv_rrect(x - 2, y - 2, 27, 36, 6, T_THEME, T_BG);
-        if (b == t->pattern) {                          /* playing: filled, how far through it */
-            cv_rrect(x, y, 23, 32, 4, tc, dst ? T_THEME : T_BG);
-            if (prog)
-                pt_prog_bar(x + 3, y + 25, prog, tc);
-            continue;
+    for (uint32_t band = 0; band < PT_ROW_H; band += CV_MAX / 240u) {
+        cv_begin_band(240, PT_ROW_H, T_BG, band);
+        uint16_t gy = ux_mix(T_BG, T_TEXT, 45);
+        int32_t cy = 18, bx = PT_CELL_X(0);
+        mol_tgt(18, cy, sel ? 15 : 12, k % NPART);      /* the track, as HOME has it */
+        if (t->p[P_MUTE]) mol_disc(18, cy, sel ? 11 : 8, T_BG);
+        for (b = 0; b < PT_COLS - 1u && pg * PT_COLS + b + 1u < trk_npat(k); b++)
+            mol_bar(bx + 25 * (int32_t)b, cy, bx + 25 * (int32_t)b + 25, cy, 34, gy);
+        if (off) mol_disc(pg ? 38 : 236, cy, 2, mol_col(0));   /* (its pattern is on the other page) */
+        for (b = pg * PT_COLS; b < pg * PT_COLS + PT_COLS && b < trk_npat(k); b++) {
+            int32_t x = PT_CELL_X(b);
+            int dst = ptc_on() && k == ui.ptc_to && b == ui.ptc_dst, used = pattern_used(k, b);
+            uint16_t c = t->p[P_MUTE] ? T_DIM : sel ? hz_c() : T_TEXT;
+            if (dst) { mol_disc(x, cy, 14, T_BG); mol_disc(x, cy, 12, hz_c()); mol_disc(x, cy, 9, T_BG); if (used) mol_disc(x, cy, 6, T_TEXT); }
+            else if (b == t->pattern) {                 /* playing: a target, its middle filling as it goes */
+                mol_disc(x, cy, 13, T_BG); mol_disc(x, cy, 12, c); mol_disc(x, cy, 8, T_BG);
+                mol_disc16(x * 16 + 8, cy * 16 + 8, song.playing ? 32 + (int32_t)prog * 4 : 88, c);
+            } else if (b == t->pattern_next) {          /* waiting for the bar: a ring */
+                mol_disc(x, cy, 11, T_BG); mol_disc(x, cy, 10, c); mol_disc(x, cy, 7, T_BG);
+            } else if (used) { mol_disc(x, cy, 10, T_BG); mol_disc(x, cy, 8, T_TEXT); }
+            else mol_disc(x, cy, 3, gy);
         }
-        if (pattern_used(k, b) || b == t->pattern_next) {
-            cv_rrect(x, y, 23, 32, 4, T_SURF, dst ? T_THEME : T_BG);
-            if (pattern_used(k, b))
-                pt_bars(k, b, x, y, ux_mix(T_SURF, tc, 60));
-        } else {                                        /* empty: an outline */
-            cv_rrect(x, y, 23, 32, 4, dst ? T_BG : T_LINE, dst ? T_THEME : T_BG);
-            cv_rrect(x + 1, y + 1, 21, 30, 3, T_BG, dst ? T_BG : T_LINE);
-            if (dst)                                    /* (Copy to: an empty place) */
-                cv_text_c(x + 11, ty_y(y + 16, TY_TX), TY_TX, "+", T_THEME, T_BG);
-        }
-        if (b == t->pattern_next)                       /* waiting for the bar: dashed */
-            cv_dashed(x, y, 23, 32, 4, tc);
+        cv_blit_band(0, (uint32_t)y0);
     }
-    cv_blit(0, (uint32_t)y0);
 }
 /* the song's sections as letters (six around the row playing, else the one SONG picked: lit); no song: the jam's */
 static void pt_song(void)
@@ -247,9 +201,9 @@ static void pt_song(void)
     ptv.song = sig;
     for (uint32_t band = 0; band < (uint32_t)(240 - PT_SONG_Y); band += CV_MAX / (240)) {
         cv_begin_band(240,240 - PT_SONG_Y,T_BG,band);
-        cv_text_on(8, ty_y(19, TY_LB), TY_LB, jamrows ? "JAM" : "SONG", T_MID, T_BG);
+        cv_text_on(8, ty_y(19, TY_LB), TY_LB, jamrows ? "jam" : "song", T_MID, T_BG);
         if (!n) {
-            cv_text_on(62, ty_y(19, TY_LB), TY_LB, "Empty", T_DIM, T_BG);
+            cv_text_on(62, ty_y(19, TY_LB), TY_LB, "empty", T_DIM, T_BG);
         } else {
             first = cur > 2u ? cur - 2u : 0u;
             if (n > 6u && first > n - 6u)
@@ -259,9 +213,10 @@ static void pt_song(void)
             for (i = first; i < first + 6u && i < n; i++) {
                 int32_t x = 62 + 29 * (int32_t)(i - first);
                 int on = i == cur;
-                char l[2] = {row_letter(pat, i), 0};
-                cv_rrect(x, 7, 26, 24, 6, on ? T_TEXT : T_SURF, T_BG);
-                cv_text_c(x + 13, ty_y(19, TY_LB), TY_LB, l, on ? T_BG : T_MID, on ? T_TEXT : T_SURF);
+                char l[2] = {(char)(row_letter(pat, i) | 32), 0};
+                uint16_t c = on ? hz_c() : T_TEXT;
+                cv_rrect(x, 7, 26, 24, 7, c, T_BG);
+                cv_text_c(x + 13, ty_y(19, TY_TX), TY_TX, l, mol_on(c), c);
             }
         }
         cv_blit_band(0, PT_SONG_Y);
@@ -445,7 +400,7 @@ static void sg_head(void)
         return;
     sgv.top = sig;
     cv_begin(240, SG_TOP_H, T_BG);
-    cv_text_r(236, ty_y(SG_TOP_H / 2, TY_TX), TY_TX, "SONG", T_THEME, T_BG);
+    cv_text_r(236, ty_y(SG_TOP_H / 2, TY_TX), TY_TX, "__song", T_THEME, T_BG);
     x = 8;
     if (sg.bars && !ui.msg_t) {                         /* its length at the tempo */
         str_cpy(t, "", 1);
@@ -493,7 +448,7 @@ static void sg_labels(void)                             /* elapsed-time ruler an
         x = cv_text_on(x, ty_y(10, font), font, l, sel ? T_TEXT : r < chain_config.count ? T_MID : T_DIM, T_BG);
         if (r < chain_config.count) elapsed += chain_row_samples(r);
         if (sel || song_range_has(r))                    /* selection remains visible across the range */
-            cv_rrect(11 + SG_COL_W * (int32_t)j, 19, 14, 3, 1, T_THEME, T_BG);
+            mol_pill(10 + SG_COL_W * (int32_t)j, 60 + SG_COL_W * (int32_t)j, 20, 4, hz_c());
         (void)x;
     }
     if (sg.px >= 0)
@@ -575,7 +530,7 @@ static void sg_row(uint32_t k)
         int pick = k == song.sel && sg.sel >= origin && sg.sel < end;
         int used = pattern_used(k, p);
         int32_t x = 9 + SG_COL_W * (int32_t)j, w;
-        char l[4] = {'P', (char)('0' + (p % NPAT + 1u) / 10u), (char)('0' + (p % NPAT + 1u) % 10u), 0};
+        char l[4] = {'p', (char)('0' + (p % NPAT + 1u) / 10u), (char)('0' + (p % NPAT + 1u) % 10u), 0};
         if (p % NPAT < 9u) { l[1] = l[2]; l[2] = 0; }
         if (p == CHAIN_REST) str_cpy(l, "--", sizeof l);
         while (e < SG_COLS && sg.first + e < end) e++;
@@ -583,7 +538,7 @@ static void sg_row(uint32_t k)
         if (used) {
             if (pick)                                   /* the selected track's, in the row picked: outlined */
                 cv_rrect(x - 1, 1, w + 2, 30, 6, T_TEXT, T_BG);
-            cv_rrect(x, 2, w, 28, 5, tc, pick ? T_TEXT : T_BG);
+            cv_rrect(x, 2, w, 28, 7, tc, pick ? T_TEXT : T_BG);
             sg_punch_block(r, sg.first + e, x, w, pick ? T_TEXT : T_BG);
             cv_over = 1;
             cv_text_on(x + 6, ty_y(16, TY_LB), TY_LB, l, T_INK, tc);
@@ -612,22 +567,23 @@ static void sg_foot(void)                               /* the sections and bars
     if (sg.px >= 0)
         cv_rect(sg.px, 0, 2, 6, T_TEXT);
     if (!n) {
-        cv_text_on(8, ty_y(17, TY_TX), TY_TX, "No sections yet", T_MID, T_BG);
+        cv_text_on(8, ty_y(17, TY_TX), TY_TX, "no sections yet", T_MID, T_BG);
     } else {
         fmt_int(b, r + 1u); str_cpy(b + str_len(b), "/", 2); fmt_int(b + str_len(b), n);
         cv_text_on(8, ty_y(17, TY_LB), TY_LB, b, T_MID, T_BG);
         if (r < n) {
             uint32_t bank = chain_bank(r, song.sel);
-            str_cpy(b, bank < NPAT ? "LEN " : "REST", sizeof b);
+            str_cpy(b, bank < NPAT ? "len " : "rest", sizeof b);
             if (bank < NPAT) fmt_int(b + 4, chain_block_end(r, song.sel) - chain_origin(r, song.sel));
             cv_text_r(232, ty_y(17, TY_TX), TY_TX, b, T_TEXT, T_BG);
         }
 
     }
-    cv_rrect(8, 32, 224, 6, 3, T_SURF, T_BG);
-    if (chain.running && sg.bars) {
-        int32_t w = (int32_t)(sg.play * 224u / sg.bars);
-        cv_rrect(8, 32, w < 6 ? 6 : w, 6, 3, T_TEXT, T_SURF);
+    mol_bar(12, 34, 228, 34, 48, hz_line_c());           /* the song on a bar, the disc where it is */
+    if (sg.bars) {
+        int32_t w = chain.running ? 12 + (int32_t)(sg.play * 216u / sg.bars) : 12;
+        mol_bar(12, 34, w, 34, 48, hz_c());
+        hz_dot(w, 34, 6, hz_c());
     }
     cv_blit(0, SG_FOOT_Y);
 }

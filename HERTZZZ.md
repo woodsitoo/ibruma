@@ -1,5 +1,19 @@
 # hertzzz
 
+## A chord controller first (December 2026)
+
+- **Sounds**: FM6, CZ-1, Prophet and SID are retired (`HZ_SYNTHS 0`, core.h; 1 brings them back). The kits keep what
+  they use of them. A stored project keeps its records whole; a track that asks for one of those synths plays its
+  track's own power-on sound (`ui.c hz_sound`). GRAIN has the botánica sounds and twelve of hertzzz's own (TINE ROOM ..
+  SUB PLUCK, `eng_grain.c` SRC 8..13): they start with the attack as grown, then hold in grains in phase. Its source is
+  8 bit mu-law (~27 KB a part, three parts at once); eight voices a part.
+- **MIDI out**: what the keys play, the strum, the arp, and what a pattern or a take plays by itself on tracks 1..4
+  (`seq.c play_midi_on`) go out over USB, each track on its channel.
+- **Pages** (`ui_hz.c`, `mol.c`): lists with the row picked a band; NOTES a metro line, the drum grid towers; ENV, LFO,
+  the filter as curves; MIXER, MOD, FX, TEMPO, PATTERN in discs and bars; PATTERNS, SONG, the sound browser, PROJECT,
+  USER, NAME, NEW SONG, MOTION, the questions, the notices, SETTINGS (COLOR as tiles while it turns) and About.
+
+
 Custom firmware for the M-VAVE FM-1 (BRÜMA until 2026-12), based on [Melodee](https://github.com/keremimo/melodee)
 by Kerem Kilic (Ellic Studio) and Felucca by Leo Kuroshita (Hügelton Instruments). GPL-3.0-only, like them.
 

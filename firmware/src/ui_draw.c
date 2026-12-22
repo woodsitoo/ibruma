@@ -727,6 +727,13 @@ static void draw_foot(void)
 #include "ui_sections.c"                                /* the EDIT pages in sections, the map */
 #include "ui_stage.c"                                   /* Stage (HOME) */
 #include "ui_view.c"                                    /* HOME's second page: the chord, pictures of what plays */
+static void hz_paint(int32_t y, int32_t h, void (*fn)(int32_t h));   /* ui_hz.c */
+static int32_t hz_text(int32_t x, int32_t cy, const aafont_t *f, const char *s, uint16_t c, uint32_t a);
+static void hz_dot(int32_t x, int32_t y, int32_t r, uint16_t c);
+static uint16_t hz_c(void);
+static uint16_t hz_ct(void);
+static uint16_t hz_line_c(void);
+static void menu_words(char *d, const char *s, uint32_t n);         /* ui_menu.c */
 #include "ui_browser.c"                                 /* SAVE > PRESETS, the sound browser */
 #include "ui_patterns.c"                                /* SEQ > PATTERNS, SEQ > SONG */
 static int own_screen(void);
@@ -1129,62 +1136,39 @@ static void confirm_words(char *s)                      /* "OVERWRITE PROJECT A?
             s[i] = (char)(s[i] + 32);
     }
 }
-/* the question card: the warning, the question (the text face) and its detail (the label face), each wrapped onto as
- * many lines as it needs (nothing is ever cut), OCT- "No" and OCT+ "Yes" (the track's colour); the card as tall as
- * its words, centred over the page under it (dimmed). SEQ's pattern dialog: smaller, no warning, "Cancel" ("Done"
- * once its length changed) "Delete" */
+/* the question: the page under the header in the first colour, the asterisk looking on, the question large (each line
+ * as big as it fits), its detail, OCT- "no" and OCT+ "yes". SEQ's pattern dialog: "cancel" ("done" once its length
+ * changed), "delete" */
+static struct { char q[TL_MAX][32], d[TL_MAX][32]; uint32_t nq, nd; const aafont_t *f; const char *no, *yes; } cfv;
+static void confirm_paint(int32_t h)
+{
+    uint16_t bg = hz_c(), ink = mol_on(bg);
+    int32_t y = 26;
+    uint32_t i;
+    cv_rect(0, 0, 240, h, bg);
+    mol_asterisk(208, 32, 24, ink, bg, &(mol_face_t){0});
+    for (i = 0; i < cfv.nq; i++, y += cfv.f == TY_VL ? 32 : 25) hz_text(12, y, cfv.f, cfv.q[i], ink, 0);
+    for (i = 0, y += 2; i < cfv.nd; i++, y += 19) hz_text(12, y, TY_LB, cfv.d[i], ink, 0);
+    mol_pill(10, 114, h - 26, 38, ink);
+    hz_text(62, h - 26, TY_TX, cfv.no, bg, 2);
+    mol_pill(126, 230, h - 26, 38, ux_luma(bg) > 235u ? T_BG : 0xFFFFu);
+    hz_text(178, h - 26, TY_TX, cfv.yes, mol_on(ux_luma(bg) > 235u ? T_BG : 0xFFFFu), 2);
+}
 static void draw_confirm(void)
 {
-    char a[24], b[CF_DETAIL], q[TL_MAX][32], d[TL_MAX][32];
-    const aafont_t *tf = TY_TX, *lf = TY_LB;
-    uint32_t nq, nd, i, nc = 0, k, pk = ui.confirm == CF_PAT_KEY;
-    const char *no = pk ? (ui.pat_did ? "Done" : "Cancel") : "No", *yes = pk ? "Delete" : "Yes";
-    int32_t top, h, y0, sh, cut[2 * TL_MAX + 2], ty = pk ? 14 : 34;   /* (ty: the words' first row) */
+    char a[24], b[CF_DETAIL];
+    uint32_t pk = ui.confirm == CF_PAT_KEY;
     confirm_text(a, b);
-    confirm_words(a);
-    nq = text_lines(a, q, 3u, DLG_W - 20, tf);
-    nd = b[0] ? text_lines(b, d, 3u, DLG_W - 20, lf) : 0u;
-    h = ty + (int32_t)nq * 24 + (nd ? 6 + (int32_t)nd * 20 : 0) + 14 + 34 + 12;
-    y0 = H_HEAD + (240 - H_HEAD - h) / 2;
-    for (i = 0; i < nq; i++)                            /* (where a slice may end: between lines, over the buttons) */
-        cut[nc++] = ty + (int32_t)i * 24;
-    for (i = 0; i < nd; i++)
-        cut[nc++] = ty + (int32_t)nq * 24 + 6 + (int32_t)i * 20;
-    cut[nc++] = h - 48;
-    cut[nc++] = h;
-    for (top = 0; top < h; top += sh) {                 /* (in slices: a canvas holds 132 rows of it) */
-        int32_t y = ty;
-        for (k = 0, sh = 0; k < nc; k++)
-            if (cut[k] > top && cut[k] - top <= (int32_t)(CV_LOGICAL_MAX / DLG_W))
-                sh = cut[k] - top;
-        if (!sh)
-            sh = h - top < (int32_t)(CV_LOGICAL_MAX / DLG_W) ? h - top : (int32_t)(CV_LOGICAL_MAX / DLG_W);
-        for (uint32_t band = 0; band < (uint32_t)((uint32_t)sh); band += CV_MAX / (DLG_W)) {
-            cv_begin_band(DLG_W,(uint32_t)sh,T_BG,band);y=ty;
-            cv_oy = -top;
-            cv_rrect(0, 0, DLG_W, h, 12, T_LINE, T_BG);
-            cv_rrect(1, 1, DLG_W - 2, h - 2, 11, T_SURF, T_LINE);
-            if (!pk)
-                cv_icon_mid(DLG_W / 2 - 8, 18, 16, ui.confirm == CF_CLEAR_MOTION ? ICON_X_MOTION_DEL : ICON_X_WARN, T_THEME,
-                            T_SURF);
-            for (i = 0; i < nq; i++, y += 24)
-                cv_text_c(DLG_W / 2, y, tf, q[i], T_TEXT, T_SURF);
-            for (i = 0, y += 6; i < nd; i++, y += 20)
-                cv_text_c(DLG_W / 2, y, lf, d[i], T_MID, T_SURF);
-            {   /* OCT-: no, OCT+: yes (the track's colour) */
-                int32_t by = h - 46, cy = by + 17;
-                cv_rrect(12, by, 96, 34, 8, T_LINE, T_SURF);
-                cv_rrect(13, by + 1, 94, 32, 7, T_PANEL, T_LINE);
-                cv_icon_mid(60 - text_w(tf, no) / 2 - 12, cy, 16, ICON_X_UNDO, T_MID, T_PANEL);
-                cv_text_on(60 - text_w(tf, no) / 2 + 8, ty_y(cy, tf), tf, no, T_MID, T_PANEL);
-                cv_rrect(116, by, 96, 34, 8, T_THEME, T_SURF);
-                cv_icon_mid(164 - text_w(tf, yes) / 2 - 12, cy, 16, ICON_X_CHECK, T_INK, T_THEME);
-                cv_text_on(164 - text_w(tf, yes) / 2 + 8, ty_y(cy, tf), tf, yes, T_INK, T_THEME);
-            }
-            cv_oy = 0;
-            cv_blit_band(DLG_X, (uint32_t)(y0 + top));
-        }
-    }
+    mol_low(a, a, sizeof a);
+    mol_low(b, b, sizeof b);
+    cfv.no = pk ? (ui.pat_did ? "done" : "cancel") : "no";
+    cfv.yes = pk ? "delete" : "yes";
+    cfv.f = TY_VL;
+    cfv.nq = text_lines(a, cfv.q, 3u, 164, cfv.f);
+    if (cfv.nq > 2u) { cfv.f = TY_TX; cfv.nq = text_lines(a, cfv.q, 3u, 164, cfv.f); }
+    cfv.nd = b[0] ? text_lines(b, cfv.d, 3u, 214, TY_LB) : 0u;
+    hz_paint(H_HEAD, 240 - H_HEAD, confirm_paint);
+    GFX_HOOK_COVER(0, H_HEAD, 240, 240);
 }
 
 static void pv_words(const char *label, const char *val, const char *unit, char *lb, char *v, char *u);
@@ -1269,16 +1253,20 @@ static void draw_toast(void)
     int32_t h;
     if (!(ui.msg_t || ui.layer) || !head_toast(BPM_X + BPM_W + 6))
         return;
-    n = text_lines(m, l, 3u, BOX_W - 20, TY_TX);
-    h = 10 + (int32_t)n * 24;
-    for (uint32_t band = 0; band < (uint32_t)((uint32_t)h); band += CV_MAX / (BOX_W)) {
-        cv_begin_band(BOX_W,(uint32_t)h,T_BG,band);
-        cv_rrect(0, 0, BOX_W, h, 8, T_LINE, T_BG);
-        cv_rrect(1, 1, BOX_W - 2, h - 2, 7, T_SURF, T_LINE);
+    {   /* a band in the text's colour, the asterisk saying it */
+        char lw[96];
+        mol_low(lw, m, sizeof lw);
+        n = text_lines(lw, l, 3u, 176, TY_TX);
+    }
+    h = 14 + (int32_t)n * 24;
+    if (h < 48) h = 48;
+    for (uint32_t band = 0; band < (uint32_t)h; band += CV_MAX / 240u) {
+        cv_begin_band(240, (uint32_t)h, T_TEXT, band);
+        mol_asterisk(26, h / 2 + 1, 17, T_BG, T_TEXT, &(mol_face_t){0});
         for (i = 0; i < n; i++)
-            cv_free_hint(10, 5 + (int32_t)i * 24, l[i], T_TEXT, T_SURF, BOX_W - 20);
-        GFX_HOOK_COVER(BOX_X, H_HEAD + 2, BOX_X + BOX_W, H_HEAD + 2 + h);
-        cv_blit_band(BOX_X, H_HEAD + 2);
+            hz_text(54, h / 2 - 12 * ((int32_t)n - 1) + 24 * (int32_t)i, TY_TX, l[i], T_BG, 0);
+        GFX_HOOK_COVER(0, H_HEAD + 2, 240, H_HEAD + 2 + h);
+        cv_blit_band(0, H_HEAD + 2);
     }
     toast_shown = 1;
 }

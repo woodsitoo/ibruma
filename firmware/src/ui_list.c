@@ -205,31 +205,33 @@ static void list_scale_pic(int32_t y, int32_t h)
 static int32_t row_draw(int32_t y, const char *lb, const char *v, uint16_t vc, int on, int more, uint32_t k)
 {
     const aafont_t *tf = TY_TX, *vf = tf, *nf = tf;
-    uint16_t hc = T_KNOB(k), bg = on ? ux_row_sel(hc) : T_BG, onc = ux.gloss ? T_INK : hc;   /* (CLASSIC: white on blue) */
-    int32_t cy = y + LIST_RH / 2, xr = more ? 218 : 228, vx = xr, vw, room = xr - 12 - 8;
-    if (v[0] && binary_value(v) < 0 && text_w(tf, lb) + text_w(tf, v) > room)
+    uint16_t bg = on ? hz_c() : T_BG, ink = on ? mol_on(bg) : T_SEC, vk = on ? ink : vc == T_DIM ? T_DIM : T_TEXT;
+    int32_t cy = y + LIST_RH / 2, xr = more ? 218 : 228, vx = xr, vw, room = xr - 12 - 8, o = v[0] ? binary_value(v) : -1;
+    char low[24], val[24];
+    (void)k;
+    mol_low(low, lb, sizeof low);                       /* (hertzzz: small letters) */
+    if (o < 0) mol_low(val, v, sizeof val);
+    if (v[0] && o < 0 && text_w(tf, low) + text_w(tf, val) > room)
         vf = TY_LB;                                     /* (both do not fit: the value smaller, then the name) */
-    if (v[0] && binary_value(v) < 0 && text_w(tf, lb) + text_w(vf, v) > room)
+    if (v[0] && o < 0 && text_w(tf, low) + text_w(vf, val) > room)
         nf = TY_LB;
     if (on)
-        cv_rrect(BOX_X, y, BOX_W, LIST_RH, ux.gloss ? 5 : 8, bg, T_BG);
-    if (v[0] && binary_value(v) >= 0) {
-        vw = text_w(TY_LB, v) + 12;
-        binary_badge(xr - vw / 2, cy - 11, 22, v, bg);
-        vx = xr - vw;
+        cv_rect(0, y, 240, LIST_RH, bg);                /* the row picked: a band across the screen */
+    if (o >= 0) {
+        mol_pill(xr - 40, xr, cy, 20, on ? ink : o ? hz_c() : hz_line_c());
+        if (!on && !o) mol_pill(xr - 38, xr - 2, cy, 16, T_BG);
+        mol_disc(o ? xr - 10 : xr - 30, cy, o ? 7 : 5, on ? bg : o ? mol_on(hz_c()) : hz_line_c());
+        vx = xr - 40;
     } else if (v[0]) {
-        vw = text_w(vf, v);
+        vw = text_w(vf, val);
         if (vw > 150) vw = 150;
         vx = xr - vw;
-        cv_free_text(vx, ty_y(cy, vf), vf, v, vc == T_DIM ? (on && ux.gloss ? T_INK : T_DIM) : on ? onc : ux_mix(T_BG, hc, 80), bg, 150);
+        cv_free_text(vx, ty_y(cy, vf), vf, val, vk, bg, 150);
     }
     if (more)
-        cv_text_on(222, ty_y(cy, tf), tf, ">", on ? onc : T_DIM, bg);
-    char low[24];
-    mol_low(low, lb, sizeof low);                       /* (hertzzz: names small) */
-    lb = low;
-    nf = nf == tf ? ty_fit(tf, lb, vx - 8 - 12) : nf;
-    cv_free_text(12, ty_y(cy, nf), nf, lb, on ? (ux.gloss ? T_INK : T_TEXT) : T_SEC, bg, vx - 8 - 12);
+        cv_text_on(222, ty_y(cy, tf), tf, ">", on ? ink : T_DIM, bg);
+    nf = nf == tf ? ty_fit(tf, low, vx - 8 - 12) : nf;
+    cv_free_text(12, ty_y(cy, nf), nf, low, ink, bg, vx - 8 - 12);
     return vx;
 }
 /* n rows from LIST_Y0, row r's label and value from cap (1: a list behind it, ">"), row picked, first .. first + vis

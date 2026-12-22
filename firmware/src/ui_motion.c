@@ -224,13 +224,6 @@ static void motion_knob(uint32_t k, int32_t s)
 /* a lane every 60 px (large type): its name over it (the lane picked: tinted, the name and the line in the track's colour,
  * the step picked and its value at the right), the value step by step over x 12..228, the playhead across them all;
  * motion off: the lines dim */
-static void mo_label(uint32_t id, char *b)              /* "CUTOFF" */
-{
-    uint32_t i;
-    mo_name(id, b, 16);
-    for (i = 0; b[i]; i++)
-        if (b[i] >= 'a' && b[i] <= 'z') b[i] = (char)(b[i] - 32);
-}
 static void motion_draw(void)
 {
     uint16_t ids[MO_MAX];
@@ -261,18 +254,15 @@ static void motion_draw(void)
         uint32_t l = mo.first + r;
         int32_t top = (int32_t)r * MO_H, x0 = 12, x1 = 228;
         int sel = l < n && l == mo.lane;
-        uint16_t bg = sel ? ux_mix(T_BG, T_THEME, 18) : T_BG;
+        uint16_t bg = T_BG;
         cv_begin(240, MO_H, T_BG);
-        if (sel)
-            cv_rrect(BOX_X, 1, BOX_W, MO_H - 2, 8, bg, T_BG);
-        else if (r && l < n && mo.lane + 1u != l)
-            cv_rect(12, 0, 216, 1, T_LINE);
+        if (l < n) mol_bar(12, MO_H - 5, 228, MO_H - 5, 24, hz_line_c());
         if (!n && r == 1u)
-            cv_text_c(120, ty_y(MO_H / 2, TY_TX), TY_TX, "No motion", T_MID, T_BG);
+            cv_text_c(120, ty_y(MO_H / 2, TY_TX), TY_TX, "no motion", T_MID, T_BG);
         if (l < n) {
             const param_desc_t *d = mo_desc(ids[l]);
-            int32_t lo, hi, span, gy0 = 24, gh = 30, py = -1, lx = 130;
-            uint16_t lc = !on ? T_DIM : sel ? T_THEME : ux_mix(T_BG, T_THEME, 60);
+            int32_t lo, hi, span, gy0 = 24, gh = 28, py = -1, lx = 130, dx = 0, dy = 0;
+            uint16_t lc = !on ? T_DIM : sel ? hz_c() : T_TEXT;
             int16_t v = mo_base(ids[l]), w = v;
             char b[16];
             lo = hi = clamp(v, d->min, d->max);         /* (the lane scaled to what it moves through, 16 at least) */
@@ -295,22 +285,28 @@ static void motion_draw(void)
                 for (s = 0; s <= mo.step; s++) mo_value(ids[l], s, &sv);
                 param_format(d, sv, vb, &unit);
                 lx = cv_text_r(228, ty_y(13, TY_LB), TY_LB, vb, T_THEME, bg);
-                str_cpy(sb, "Step ", sizeof sb);
+                str_cpy(sb, "step ", sizeof sb);
                 fmt_int(sb + 5, mo.step + 1u);
                 lx = cv_text_r(lx - 8, ty_y(13, TY_LB), TY_LB, sb, T_MID, bg);
             }
-            mo_label(ids[l], b);
-            cv_free_text(12, ty_y(13, TY_LB), TY_LB, b, !on ? T_DIM : sel ? T_THEME : T_MID, bg, lx - 8 - 12);
+            {
+                char low[16];
+                mo_name(ids[l], b, 16);
+                mol_low(low, b, sizeof low);
+                cv_free_text(12, ty_y(13, TY_TX), TY_TX, low, !on ? T_DIM : sel ? hz_ct() : T_TEXT, bg, lx - 8 - 12);
+            }
             for (s = 0; s < len; s++) {                 /* the value held step by step */
                 int32_t xa = x0 + (int32_t)s * (x1 - x0) / (int32_t)len, xb = x0 + (int32_t)(s + 1u) * (x1 - x0) / (int32_t)len;
                 int32_t y;
                 mo_value(ids[l], s, &v);
                 y = gy0 + gh - 2 - (clamp(clamp(v, d->min, d->max), lo, hi) - lo) * (gh - 2) / span;
                 if (py >= 0 && py != y)
-                    cv_rect(xa, py < y ? py : y, 2, (py < y ? y - py : py - y) + 2, lc);
-                cv_rect(xa, y, xb - xa, 2, lc);
+                    cv_rect(xa, py < y ? py : y, 2, (py < y ? y - py : py - y) + 3, lc);
+                cv_rect(xa, y, xb - xa + 2, 3, lc);
+                if (sel && s == (ph < len ? ph : mo.step)) dx = xa + (xb - xa) / 2, dy = y + 1;
                 py = y;
             }
+            if (dx) hz_tgt(dx, dy, 8, hz_c(), hz_c());
             if (mo.edit && sel)
                 cv_rect(x0 + (int32_t)mo.step * (x1 - x0) / (int32_t)len, gy0 - 2, 1, gh + 4, T_ACCENT);
         }

@@ -78,8 +78,8 @@ static int view_notes(uint32_t *on, uint8_t *of, int *faded)
 static void vw_line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c)
 {
     int32_t dx = x1 - x0, dy = y1 - y0, n = (dx < 0 ? -dx : dx) > (dy < 0 ? -dy : dy) ? (dx < 0 ? -dx : dx) : (dy < 0 ? -dy : dy), i;
-    for (i = 0; i <= n; i += 2)
-        cv_disc(x0 + (n ? dx * i / n : 0), y0 + (n ? dy * i / n : 0), 3, c, 0);
+    (void)n; (void)i; (void)dx; (void)dy;
+    mol_bar(x0, y0, x1, y1, 90, c);
 }
 
 /* the wheel and the chord in it */
@@ -113,7 +113,6 @@ static void view_wheel(const uint32_t *on, const uint8_t *of, int faded)
         first=prev=0xffu;
         cv_begin_band(VW_WHEEL_W,VW_WHEEL_H,T_BG,band);
         cv_scroll = stage.out;                              /* (the knobs over its top: its words there cut on purpose) */
-        cv_ring(VW_CX, VW_CY, 2 * VW_R + 1, T_LINE);
         for (k = 0; k <= 12u && npc > 1u; k++) {              /* the chord's shape: its notes joined round the wheel */
             uint32_t pc = (k * 7u) % 12u;
             if (k == 12u) {
@@ -136,11 +135,11 @@ static void view_wheel(const uint32_t *on, const uint8_t *of, int faded)
             uint32_t pc = (k * 7u) % 12u, lit = (pcs >> pc) & 1u, in = (mask >> ((pc + 12u - key) % 12u)) & 1u;
             int32_t x = vw_x(k, VW_R), y = vw_y(k, VW_R);
             if (lit)
-                cv_disc(x, y, 13, tc[pc], 0);
+                mol_disc(x, y, 13, T_BG), mol_disc(x, y, 11, tc[pc]);
             else
                 cv_disc(x, y, pc == key ? 9 : in ? 7 : 4, in ? T_MID : T_LINE, 0);
             if (q && pc == root)
-                cv_ring(x, y, 19, faded ? T_MID : T_TEXT);
+                mol_disc(x, y, 5, T_BG);
             cv_text_c(vw_x(k, VW_LR), ty_y(vw_y(k, VW_LR), TY_LB), TY_LB, N_NOTE[pc],
                       lit ? (faded ? T_MID : T_TEXT) : in ? T_MID : T_DIM, T_BG);
         }
@@ -148,7 +147,7 @@ static void view_wheel(const uint32_t *on, const uint8_t *of, int faded)
             uint16_t c = faded ? ux_mix(T_BG, T_TEXT, 45) : T_TEXT, cn = faded ? ux_mix(T_BG, T_THEME, 55) : T_THEME;
             if (q) {                                        /* (the chord's line on row VW_CY + 4, the notes under it) */
                 const aafont_t *rf = TY_HR, *qf = TY_VL;
-                int32_t w, x, base = VW_CY + 4;
+                int32_t w, x, base = VW_CY + 14;
                 for (;;) {
                     w = text_w(rf, N_NOTE[root]) + 1 + text_w(qf, q);
                     if (root != bass)
@@ -164,8 +163,6 @@ static void view_wheel(const uint32_t *on, const uint8_t *of, int faded)
                     x = cv_text_on(x + (q[0] ? 3 : 0), base - rf->asc, rf, "/", c, T_BG);
                     cv_text_on(x, base - rf->asc, rf, N_NOTE[bass], c, T_BG);
                 }
-                notes_fit(b, note, n, TY_LB, 2 * VW_R - 4);
-                cv_text_c(VW_CX, base + 6, TY_LB, b, cn, T_BG);
             } else if (n == 1u) {                           /* one note: large */
                 note_name(b, note[0]);
                 cv_text_c(VW_CX, ty_y(VW_CY, TY_HR), TY_HR, b, c, T_BG);
@@ -248,8 +245,7 @@ static void view_pulse(uint32_t k)
         return;                                         /* (under the knobs: not drawn) */
     view.pulse[k] = sig;
     cv_begin(VW_PULSE, VW_PULSE, T_BG);
-    cv_ring(VW_PULSE / 2, VW_PULSE / 2, VW_PULSE - 3, ux_mix(T_BG, c, 40));
-    cv_disc(VW_PULSE / 2, VW_PULSE / 2, 7 + view.lvl[k] * (VW_PULSE - 11) / (TS_MH - 2), c, 0);
+    mol_disc(VW_PULSE / 2, VW_PULSE / 2, 4 + view.lvl[k] * (VW_PULSE / 2 - 5) / (TS_MH - 2), c);
     cv_blit(PX[k], PY[k]);
 }
 

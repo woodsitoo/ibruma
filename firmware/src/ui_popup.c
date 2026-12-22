@@ -542,6 +542,9 @@ static void vlist_input(int32_t k1, int32_t k2, uint32_t oct)
         pop_close();
     }
 }
+#define POP_G T_TEXT                                    /* the card: the text's colour, written in the ground's */
+#define POP_INK T_BG
+#define POP_MID ux_mix(T_TEXT, T_BG, 55)
 /* a card's title rows: the title (the text face) and its sub (the label face) at the right, or (both do not fit) under it */
 static int32_t pop_title_h(const char *title, const char *sub)
 {
@@ -562,16 +565,15 @@ static void pop_card(int32_t h, const char *title, const char *sub, uint32_t fir
         for (uint32_t band = 0; band < (uint32_t)((uint32_t)sh); band += CV_MAX / (POP_W)) {
             cv_begin_band(POP_W,(uint32_t)sh,T_BG,band);
             cv_oy = -top;
-            cv_rrect(0, 0, POP_W, h, 10, T_LINE, T_BG);
-            cv_rrect(1, 1, POP_W - 2, h - 2, 9, T_SURF, T_LINE);
+            cv_rect(0, 0, POP_W, h, POP_G);
             if (top == 0) {
                 int32_t sw = sub && sub[0] ? text_w(TY_LB, sub) + 12 : 0;
                 const aafont_t *f = ty_fit(TY_TX, title, POP_W - 20 - (th > POP_ROW ? 0 : sw));
-                cv_free_text(10, ty_y(POP_ROW / 2, f), f, title, T_TEXT, T_SURF, POP_W - 20 - (th > POP_ROW ? 0 : sw));
+                cv_free_text(10, ty_y(POP_ROW / 2, f), f, title, POP_INK, POP_G, POP_W - 20 - (th > POP_ROW ? 0 : sw));
                 if (sw && th > POP_ROW)
-                    cv_text_on(10, ty_y(POP_ROW + 4, TY_LB), TY_LB, sub, T_MID, T_SURF);
+                    cv_text_on(10, ty_y(POP_ROW + 4, TY_LB), TY_LB, sub, POP_MID, POP_G);
                 else if (sw)
-                    cv_text_r(POP_W - 10, ty_y(POP_ROW / 2, TY_LB), TY_LB, sub, T_MID, T_SURF);
+                    cv_text_r(POP_W - 10, ty_y(POP_ROW / 2, TY_LB), TY_LB, sub, POP_MID, POP_G);
             }
             for (i = first; i < first + vis; i++) {
                 int32_t y = th + (int32_t)(i - first) * POP_ROW;
@@ -590,16 +592,27 @@ static void pop_card(int32_t h, const char *title, const char *sub, uint32_t fir
 static void pop_row(int32_t y, const char *lb, const char *v, int on, int red, int dot)
 {
     const aafont_t *tf = TY_TX;
-    uint16_t bg = on ? (ux.gloss ? T_THEME : ux_mix(T_SURF, T_THEME, 22)) : T_SURF, onc = ux.gloss ? T_INK : T_THEME;
-    int32_t cy = y + (POP_ROW - 2) / 2, vx = POP_W - 10;
-    if (on)
-        cv_rrect(4, y, POP_W - 8, POP_ROW - 2, 7, bg, T_SURF);
-    if (dot)
-        cv_disc(POP_W - 16, cy, 8, on ? onc : T_THEME, 0), vx = POP_W - 28;
-    if (v && v[0])
-        vx = cv_text_r(vx, ty_y(cy, tf), tf, v, on ? onc : T_MID, bg) - 8;
-    tf = ty_fit(tf, lb, vx - 12);
-    cv_free_text(12, ty_y(cy, tf), tf, lb, red ? (on && ux.gloss ? T_INK : T_REC) : on ? (ux.gloss ? T_INK : T_TEXT) : T_SEC, bg, vx - 12);
+    uint16_t bg = on ? hz_c() : POP_G, ink = on ? mol_on(bg) : red ? T_REC : POP_INK;
+    int32_t cy = y + POP_ROW / 2, vx = POP_W - 12;
+    char l[24], w[20];
+    if (on) cv_rect(0, y, POP_W, POP_ROW, bg);
+    if (dot) mol_disc(POP_W - 14, cy, 4, ink), vx = POP_W - 28;
+    if (v && v[0]) {
+        if (binary_value(v) >= 0) {
+            int o = binary_value(v);
+            mol_pill(vx - 40, vx, cy, 20, on ? ink : o ? hz_c() : POP_MID);
+            mol_disc(o ? vx - 10 : vx - 30, cy, 7, on ? bg : o ? mol_on(hz_c()) : POP_G);
+            vx -= 48;
+        } else {
+            mol_low(w, v, sizeof w);
+            vx -= hz_text(vx, cy, tf, w, on ? ink : POP_MID, 1) + 8;
+        }
+    }
+    mol_low(l, lb, sizeof l);
+    tf = ty_fit(tf, l, vx - 12);
+    cv_over = 1;
+    cv_free_text(14, ty_y(cy, tf), tf, l, ink, bg, vx - 14);
+    cv_over = 0;
 }
 /* the effects' list (OCT+ on an empty slot, as the sound browser: README "FX rack"): under the header the slot, the
  * family in its colour and the effect's place in it; the family's effects, the one picked a card with what its knobs
@@ -700,7 +713,11 @@ static void vlist_draw(void)
         return;
     pop.sig = sig;
     first = clamp(enum_rank(d,vl.sel) - POP_VIS / 2, 0, enum_rows(d) - n);
-    menu_words(b, d->label, sizeof b);
+    {
+        char w[20];
+        list_words(w, d->label, sizeof w);
+        mol_low(b, w, sizeof b);
+    }
     vl_d = d;
     vl_now = *vp;
     pop_card(POP_ROW + n * POP_ROW + 4, b, "", (uint32_t)first, (uint32_t)n, vlist_row);

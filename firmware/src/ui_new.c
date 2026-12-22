@@ -167,69 +167,82 @@ static void new_words(char *d, const char *s, uint32_t n)
  * (go, its icon; the text face); the sound designer's START too */
 static void new_keys_row(const char *go, uint32_t icon)
 {
-    int32_t gw = text_w(TY_TX, go) + 42;
+    char l[16];
+    int32_t gw;
+    (void)icon;
+    mol_low(l, go, sizeof l);
+    gw = text_w(TY_TX, l) + 34;
     cv_begin(240, H_FOOT, T_BG);
-    cv_rrect(4, 2, 48, 24, 6, T_SURF, T_BG);
-    cv_icon_mid(20, 14, 16, ICON_X_UNDO, T_MID, T_SURF);
-    cv_rrect(236 - gw, 2, gw, 24, 6, T_THEME, T_BG);
-    cv_icon_mid(236 - gw + 10, 14, 16, icon, T_INK, T_THEME);
-    cv_text_on(236 - gw + 32, ty_y(14, TY_TX), TY_TX, go, T_INK, T_THEME);
+    hz_text(12, 13, TY_TX, "back", T_MID, 0);
+    mol_pill(234 - gw, 234, 13, 24, hz_c());
+    hz_text(234 - gw / 2, 13, TY_TX, l, mol_on(hz_c()), 2);
     cv_blit(0, Y_FOOT);
 }
-static void new_keys(int create) { new_keys_row(create ? "Create" : "Roles", create ? ICON_X_CHECK : ICON_X_RIGHT); }
-/* ROLES (large type, C): a row a track, as Stage's: its numeral in its colour, the role (the text face, in its colour;
- * KEEP secondary, none dim: "No track"), under it the sound it gets and its engine (the label face); the row tinted in
- * the track's colour, the knob turning: outlined */
-#define NW_ROW_Y Y_LABEL
-#define NW_ROW 45
-static void new_role_row(uint32_t k)
+static void new_keys(int create) { new_keys_row(create ? "Create" : "Next", create ? ICON_X_CHECK : ICON_X_RIGHT); }
+/* the four tracks as HOME has them, each with what it will do (KNOB k) */
+static void new_roles_paint(int32_t h)
 {
-    uint32_t kk, src = nw.role[k] > NR_KEEP ? new_role_sound(nw.role[k], &kk) : USER_NONE, e;
-    int hot = ui.hot_t && ui.hot_col == k, on = nw.role[k] > NR_KEEP, none = nw.role[k] == NR_NONE;
-    uint16_t tc = none ? T_DIM : T_TRK(k), bg = ux_mix(T_BG, tc, hot ? 24 : 11);
-    char nm[16], tag[6], w[40], d[2] = {(char)('1' + k), 0};
-    int32_t h = NW_ROW - 2, x = 44, ex;
-    if (none) {                                         /* no track: the role alone */
-        nm[0] = 0;
-        e = 0xFFu;
-    } else if (src == USER_NONE && nw.role[k] == NR_KEEP && !template_used()) {   /* KEEP: the power-on sound */
-        entry_label(TRK_DEF[k % NPART][0], TRK_DEF[k % NPART][1], tag, nm);
-        e = TRK_DEF[k % NPART][0];
-    } else if (src == USER_NONE) {
-        str_cpy(nm, nw.role[k] > NR_KEEP ? "--" : "Template", sizeof nm);
-        e = 0xFFu;
-    } else {
-        entry_label(src, kk, tag, nm);
-        e = src_engine(src, kk);
+    uint32_t k;
+    int32_t px = 0, py = 0;
+    (void)h;
+    for (k = 0; k < NPART; k++) {
+        int32_t x = 26 + ((k & 1u) ? -5 : 3), y = 20 + (int32_t)k * 42;
+        if (k) mol_bar(px, py, x, y, 80, nw.role[k] == NR_NONE ? hz_line_c() : mol_gy());
+        px = x; py = y;
     }
-    new_words(w, nm, sizeof w);                         /* "Funk Bass II" */
-    cv_begin(BOX_W, (uint32_t)h, T_BG);
-    if (hot) {
-        cv_rrect(0, 0, BOX_W, h, 8, tc, T_BG);
-        cv_rrect(2, 2, BOX_W - 4, h - 4, 6, bg, tc);
-    } else {
-        cv_rrect(0, 0, BOX_W, h, 8, bg, T_BG);
+    for (k = 0; k < NPART; k++) {
+        uint32_t kk, src = nw.role[k] > NR_KEEP ? new_role_sound(nw.role[k], &kk) : USER_NONE;
+        int hot = ui.hot_t && ui.hot_col == k, none = nw.role[k] == NR_NONE;
+        int32_t x = 26 + ((k & 1u) ? -5 : 3), y = 20 + (int32_t)k * 42;
+        char tag[6], nm[16], w[20], l[20];
+        if (none) { mol_disc(x, y, 14, T_BG); mol_disc(x, y, 11, T_DIM); mol_disc(x, y, 8, T_BG); }
+        else mol_tgt(x, y, hot ? 17 : 14, k);
+        mol_low(l, none ? "No track" : NR_NAME[nw.role[k]], sizeof l);
+        hz_text(56, none ? y : y - 8, hot ? TY_VL : TY_TX, l, none ? T_DIM : hot ? hz_ct() : T_TEXT, 0);
+        if (none) continue;
+        if (src != USER_NONE) entry_label(src, kk, tag, nm);
+        else if (nw.role[k] == NR_KEEP && !template_used()) entry_label(TRK_DEF[k][0], TRK_DEF[k][1], tag, nm);
+        else str_cpy(nm, nw.role[k] > NR_KEEP ? "--" : "Template", sizeof nm);
+        new_words(w, nm, sizeof w);
+        mol_low(l, w, sizeof l);
+        hz_text(56, y + 13, TY_LB, l, T_MID, 0);
     }
-    cv_rrect(6, h / 2 - 13, 26, 26, 7, tc, bg);         /* the numeral */
-    cv_text_c(19, ty_y(h / 2, TY_TX), TY_TX, d, T_INK, tc);
-    cv_text_on(x, ty_y(14, TY_TX), TY_TX, none ? "No track" : NR_NAME[nw.role[k]], on ? tc : none ? T_DIM : T_SEC, bg);
-    if (!none) {
-        ex = e != 0xFFu ? BOX_W - 8 - text_w(TY_LB, ENGINES[eng_idx(e)]->name) : BOX_W - 8;
-        if (text_w(TY_LB, w) > ex - 8 - x)              /* (the engine goes before the sound's name is cut) */
-            e = 0xFFu, ex = BOX_W - 8;
-        if (e != 0xFFu)
-            cv_text_on(ex, ty_y(32, TY_LB), TY_LB, ENGINES[eng_idx(e)]->name, T_MID, bg);
-        cv_free_text(x, ty_y(32, TY_LB), TY_LB, w, on ? T_TEXT : T_SEC, bg, ex - 8 - x);
+}
+/* the key: its letter as tall as the page allows, the scale beside it with its notes, a dot a degree, the tempo */
+static void new_key_paint(int32_t h)
+{
+    char v[24], l[24];
+    const char *unit;
+    uint32_t i, hot = ui.hot_t ? ui.hot_col : 9u, mask;
+    int32_t x;
+    (void)h;
+    mask = nw.scale < SCALE_LEGACY ? SCALE_MASK[nw.scale] : 0xFFFu;      /* (a microtonal one: the whole line) */
+    param_format(&TP[P_ROOT], nw.root, v, &unit);
+    mol_low(l, v, sizeof l);
+    for (i = 1; l[i]; i++) if (l[i] != '#') l[i] = 0;
+    x = mol_big(8, 96, 118, l, hot == 0u || hot == 9u ? hz_c() : T_TEXT) + 10;
+    if (x < 96) x = 96;
+    new_scale_word(v, 20, 1);
+    mol_low(l, v, sizeof l);
+    {
+        const aafont_t *f = text_w(TY_VL, l) <= 234 - x ? TY_VL : ty_fit(TY_TX, l, 234 - x);
+        hz_text(x, 40, f, l, hot == 1u ? hz_ct() : T_TEXT, 0);
     }
-    cv_blit(BOX_X, (uint32_t)(NW_ROW_Y + (int32_t)k * NW_ROW));
+    for (i = 0; i < 12u; i++) {                         /* the twelve semitones on a line: the scale's are stops */
+        int32_t px = 14 + (int32_t)i * 19, in = (int32_t)(mask >> i & 1u);
+        if (i < 11u) mol_bar(px, 120, px + 19, 120, 40, hz_line_c());
+        if (!i) hz_tgt(px, 120, 9, hz_c(), hz_c());
+        else if (in) hz_dot(px, 120, 6, T_TEXT);
+    }
+    hz_text(12, 154, TY_TX, "tempo", hot == 2u ? hz_ct() : T_TEXT, 0);
+    fmt_int(v, nw.bpm);
+    hz_text(230, 154, TY_HR, v, hot == 2u ? hz_ct() : T_TEXT, 1);
 }
 static void new_draw(void)
 {
     static uint32_t sig;
     uint32_t k, s = nw.on * 7u + nw.root * 131u + nw.scale * 1031u + (uint32_t)nw.bpm * 40503u + ux.gen * 977u +
                     (ui.hot_t ? ui.hot_col + 1u : 0u) * 7u + ux.pal * 31u;
-    char v[12];
-    const char *unit;
     for (k = 0; k < NPART; k++)
         s = s * 33u + nw.role[k];
     if (ui.force)
@@ -240,38 +253,8 @@ static void new_draw(void)
         return;
     }
     sig = s;
-    if (nw.on == 1) {                               /* KEY: ROOT SCALE TEMPO as rings, the key large under them */
-        char key[32];
-        const aafont_t *f = TY_HR;
-        uint8_t cs = col_style;
-        col_style = CS_RING;
-        param_format(&TP[P_ROOT], nw.root, v, &unit);
-        draw_column(0, "ROOT", v, unit, VAL(0u), nw.root * 1000 / 11, ICON_AUTO);
-        new_scale_word(key, 12, 0);
-        draw_column(1, "SCALE", key, "", VAL(1u), -1, ICON_NONE);
-        fmt_int(v, nw.bpm);
-        draw_column(2, "TEMPO", v, "BPM", VAL(2u), RATIO(&GP[G_BPM], nw.bpm), ICON_AUTO);
-        draw_column(3, "", "", "", T_THEME, -1, ICON_NONE);
-        col_style = cs;
-        param_format(&TP[P_ROOT], nw.root, key, &unit);
-        str_cpy(key + str_len(key), " ", 2);
-        new_scale_word(key + str_len(key), sizeof key - str_len(key), 1);   /* "A minor" */
-        if (text_w(f, key) > 220 || !text_has(f, key)) f = TY_VL;   /* (the key large: "A minor") */
-        if (text_w(f, key) > 220) f = TY_TX;
-        for (uint32_t band = 0; band < (uint32_t)(H_GRAPH); band += CV_MAX / (240)) {
-            cv_begin_band(240,H_GRAPH,T_BG,band);
-            cv_text_c(120, ty_y(44, f), f, key, T_TEXT, T_BG);
-            char tempo[32];fmt_int(tempo, nw.bpm);
-            str_cpy(tempo + str_len(tempo), " bpm \xB7 4/4", 14);
-            cv_text_c(120, ty_y(92, TY_TX), TY_TX, tempo, T_MID, T_BG);
-            cv_blit_band(0, Y_GRAPH);
-        }
-        new_keys(0);
-    } else {                                        /* ROLES: a row each */
-        for (k = 0; k < NPART; k++)
-            new_role_row(k);
-        new_keys(1);
-    }
+    if (nw.on == 1) { hz_paint(H_HEAD, Y_FOOT - H_HEAD, new_key_paint); new_keys(0); }
+    else { hz_paint(H_HEAD, Y_FOOT - H_HEAD, new_roles_paint); new_keys(1); }
     ui.force = 0;
     if (ui.hot_t) ui.hot_t--;
 }

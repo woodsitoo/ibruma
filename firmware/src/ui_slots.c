@@ -200,36 +200,34 @@ static void slot_draw(void)
         int used = slot_row(k, r, tag, nm), on = r == cur;
         int32_t h = on ? SL_CARD : SL_ROW;
         cv_begin(240, (uint32_t)h, T_BG);
-        if (on) {                                       /* the card: tinted in the track's colour, a line about it */
-            char d[24];
-            uint16_t bg = ux_mix(T_BG, T_THEME, 18);
-            int32_t nw = 236 - nx - 8 - (boot == r + 1u ? text_w(lf, "Boot") + 10 : 0);
-            cv_rrect(BOX_X, 0, BOX_W, h - 2, 8, bg, T_BG);
-            cv_text_on(12, ty_y(17, tf), tf, tag, T_THEME, bg);
-            cv_free_text(nx, ty_y(17, ty_fit(tf, nm, nw)), ty_fit(tf, nm, nw), used ? nm : "Empty", used ? T_TEXT : T_MID, bg, nw);
-            slot_detail(k, r, used, d);
-            if(sx_import.count){fmt_int(d,sx_import.count);str_cpy(d+str_len(d)," incoming patches",20);}
-            else if(bulk_has(r))str_cpy(d,"Selected",24);
-            cv_free_text(nx, ty_y(41, lf), lf, d, T_MID, bg, 236 - nx - 8);
-            if (boot == r + 1u)
-                cv_text_r(228, ty_y(17, lf), lf, "Boot", T_THEME, bg);
-        } else {
-            if(k!=SK_PROJECT && bulk_has(r))cv_rect(BOX_X,6,3,SL_ROW-14,T_THEME);
-            cv_text_on(12, ty_y(SL_ROW / 2 - 1, tf), tf, tag, used ? T_MID : T_DIM, T_BG);
-            {
-                int32_t nw = boot == r + 1u ? 228 - text_w(lf, "Boot") - 8 - nx : 228 - nx;
-                const aafont_t *f = ty_fit(tf, nm, nw);
-                cv_free_text(nx, ty_y(SL_ROW / 2 - 1, f), f, nm, used ? T_SEC : T_DIM, T_BG, nw);
+        {
+            uint16_t bg = on ? hz_c() : T_BG, ink = on ? mol_on(bg) : used ? T_TEXT : T_DIM;
+            int32_t cy = on ? 18 : SL_ROW / 2 - 1, nw = 228 - nx - (boot == r + 1u ? text_w(lf, "boot") + 10 : 0);
+            char d[24], w[20], l[20];
+            const aafont_t *f;
+            if (on) cv_rect(0, 0, 240, h - 2, bg);      /* the one picked: a band of the first colour */
+            else if (k != SK_PROJECT && bulk_has(r)) cv_rect(BOX_X, 6, 3, SL_ROW - 14, T_THEME);
+            hz_text(12, cy, tf, tag, on ? ink : used ? T_MID : T_DIM, 0);
+            menu_words(w, used ? nm : "Empty", sizeof w);
+            mol_low(l, w, sizeof l);
+            f = on && text_w(TY_VL, l) <= nw ? TY_VL : ty_fit(tf, l, nw);
+            hz_text(nx, cy, f, l, ink, 0);
+            if (boot == r + 1u) hz_text(228, cy, lf, "boot", on ? ink : T_MID, 1);
+            if (on) {
+                slot_detail(k, r, used, d);
+                if (sx_import.count) { fmt_int(d, sx_import.count); str_cpy(d + str_len(d), " incoming patches", 20); }
+                else if (bulk_has(r)) str_cpy(d, "Selected", 24);
+                mol_low(d, d, sizeof d);
+                if (!memcmp(d, "empty", 5) && !used) str_cpy(d, d[5] ? d + 7 : "", sizeof d);   /* (its name says it) */
+                hz_text(nx, 42, lf, d, ink, 0);
             }
-            if (boot == r + 1u)
-                cv_text_r(228, ty_y(SL_ROW / 2 - 1, lf), lf, "Boot", T_MID, T_BG);
         }
         if (n > vis) {                                  /* where the rows are in the list: a bar at the right edge */
             int32_t span = (int32_t)(SL_CARD + (vis - 1u) * SL_ROW), th = span * (int32_t)vis / (int32_t)n;
             int32_t ty = (span - th) * slv.first / (int32_t)(n - vis) - (y - SL_Y0);
             cv_rect(238, 0, 2, h, T_LINE);
             if (ty < h && ty + th > 0)
-                cv_rect(238, ty, 2, th, T_THEME);
+                cv_rect(238, ty, 2, th, on ? mol_on(hz_c()) : T_THEME);
         }
         cv_blit(0, (uint32_t)y);
         y += h;

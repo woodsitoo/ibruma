@@ -666,8 +666,15 @@ static void punch_selector_draw(int32_t fx, int32_t held, uint32_t nomem, uint32
             if (!key_black(k)) punch_key_draw(k, 4, nomem, fx, held);
         for (k = 0; k < 27u; k++)
             if (key_black(k)) punch_key_draw(k, 4, nomem, fx, held);
-        cv_text_on(12, ty_y(compact ? 76 : 83, TY_LB), TY_LB, PUNCH_FAM_NAME[f], c, T_BG);
-        cv_text_on(12, ty_y(compact ? 98 : 110, TY_VL), TY_VL, PUNCH_NAME[fx], held >= 0 ? c : T_TEXT, T_BG);
+        {
+            char l[20];
+            const aafont_t *tf;
+            mol_low(l, PUNCH_FAM_NAME[f], sizeof l);
+            hz_text(12, compact ? 76 : 78, TY_LB, l, T_MID, 0);
+            mol_low(l, PUNCH_NAME[fx], sizeof l);
+            tf = !compact && text_w(TY_HR, l) <= 220 ? TY_HR : TY_VL;
+            hz_text(12, compact ? 98 : 106, tf, l, held >= 0 ? hz_ct() : T_TEXT, 0);
+        }
         punch_pic(fx, 12, compact ? 116 : fx <= PX_STUT || fx == PX_LOOP8T ? 134 : 132, 216,
                   compact ? (int32_t)height - 120 : fx <= PX_STUT || fx == PX_LOOP8T ? 54 : 66,
                   held >= 0 ? c : ux_mix(T_BG, c, 55), ux_mix(T_BG, c, held >= 0 ? 38 : 25));

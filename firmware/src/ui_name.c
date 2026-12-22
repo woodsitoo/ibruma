@@ -326,109 +326,47 @@ static void nm_title(char *b)
     else
         str_cpy(b + 5, nm.ph, 12);                     /* "PROJECT A" */
 }
-/* NAME (docs/design: mock/r6_pages NAME): what it names and the count; the name large (the cursor's letter on the
- * track's colour; at the end a bar where the next one goes), a line under it; the characters around the cursor's
- * (KNOB 2 turns through them: the cursor's in a ring); ABC / 123 (what the white keys type, D#); the keys: OCT-
- * back, OCT+ Save (or Rename; dim while it cannot write) */
-static void nm_draw_name(void)
+/* NAME: the name large in a band of the first colour, the cursor under its letter; what each white key types (left to
+ * right as they are), the one being cycled lit; the black keys' DEL and 123; OCT- back, OCT+ save */
+static void nm_paint(int32_t h)
 {
-    char b[40], c[2] = {0, 0};
-    uint32_t i, empty = nm.len == 0u, first = 0, n = empty ? str_len(nm.ph) : nm.len;
-    const aafont_t *f = name_limit() <= NM_LEN ? TY_VL : TY_TX, *lf = TY_LB;
-    int32_t x, w = 0, cy = 28, bt = cy - f->cap / 2 - 6, bh = f->cap + 12;
-    cv_begin(240, 22, T_BG);                            /* "Save U07", "7 / 12" (the label face) */
-    nm_title(b);
-    for (i = 1, x = 0; b[i]; i++) {                     /* "SAVE PROJECT C" -> "Save project C"; U07, CZ kept */
-        uint32_t e = i, alpha = 1;
-        if (b[i - 1] != ' ' || b[i] == ' ')
-            continue;
-        while (b[e] && b[e] != ' ') alpha &= b[e] >= 'A' && b[e] <= 'Z', e++;
-        if (alpha && e - i > 2u)
-            for (; i < e; i++) b[i] = (char)(b[i] + 32);
+    uint16_t bg = hz_c(), ink = mol_on(bg);
+    char v[40], b[24];
+    uint32_t i, empty = !nm.len, first = 0, n;
+    int32_t x, w;
+    const char *src = empty ? nm.ph : nm.s;
+    int ok = !transport_busy();
+    const aafont_t *f = TY_HR;
+    n = str_len(src);
+    mol_low(v, src, sizeof v);
+    if (text_w(f, v) > 212) f = TY_VL;
+    while (first < nm.cur && text_w(f, v + first) > 212) first++;
+    cv_rect(0, 6, 240, 62, bg);
+    hz_text(12, 37, f, v + first, empty ? ux_mix(bg, ink, 45) : ink, 0);
+    {   /* the cursor */
+        uint32_t c = empty ? 0u : nm.cur;
+        char p[40], o[2] = {c < n ? v[c] : 'n', 0};
+        str_cpy(p, v + first, (c > first ? c - first : 0u) + 1u);
+        x = 12 + text_w(f, p);
+        w = c < n && !empty ? text_w(f, o) : 14;
+        cv_rect(x + (c < n ? 0 : 3), 60, w, 4, ink);
     }
-    for (i = 1; b[i] && b[i] != ' '; i++)
-        if (b[i] >= 'A' && b[i] <= 'Z') b[i] = (char)(b[i] + 32);
-    cv_text_on(12, ty_y(11, lf), lf, b, T_MID, T_BG);
+    for (i = 0; i < 16u; i++) {
+        int32_t tx = 6 + (int32_t)(i % 4u) * 58, ty = 76 + (int32_t)(i / 4u) * 25;
+        uint16_t c = nm.key == i + 1u ? bg : T_TEXT;
+        cv_rrect(tx, ty, 54, 22, 7, c, T_BG);
+        mol_low(b, nm_group(i), sizeof b);
+        hz_text(tx + 27, ty + 11, TY_LB, b, mol_on(c), 2);
+    }
+    hz_text(12, h - 16, TY_TX, nm.kind == NK_USER_SAVE || nm.kind == NK_PROJ_SAVE ? "save" : "rename", ok ? hz_ct() : T_DIM, 0);
+    hz_text(108, h - 16, TY_TX, "back", T_TEXT, 0);
+    hz_text(162, h - 16, TY_LB, nm.num ? "123" : "abc", T_MID, 0);
     fmt_int(b, nm.len);
-    str_cpy(b + str_len(b), " / ", 4);
+    str_cpy(b + str_len(b), "/", 2);
     fmt_int(b + str_len(b), (int32_t)name_limit());
-    cv_text_r(228, ty_y(11, lf), lf, b, nm.len >= name_limit() ? T_THEME : T_MID, T_BG);
-    cv_blit(0, H_HEAD);
-    {   /* the name in one kerned string from the first letter that keeps the cursor's in 200 px; the cursor's letter
-         * on the track's colour over it, at the end a bar */
-        const char *src = empty ? nm.ph : nm.s;
-        char v[40], ch[2] = {0, 0};
-        uint32_t m;
-        for (first = 0; first < nm.cur; first++) {
-            m = (nm.cur < n ? nm.cur + 1u : n) - first;
-            str_cpy(v, src + first, m + 1u < sizeof v ? m + 1u : sizeof v);
-            if (text_w(f, v) <= 200)
-                break;
-        }
-        str_cpy(v, src + first, n - first + 1u < sizeof v ? n - first + 1u : sizeof v);
-        while (v[0] && text_w(f, v) > 214)
-            v[str_len(v) - 1u] = 0;
-        cv_begin(240, 60, T_BG);
-        m = nm.cur - first;                             /* (the cursor's place in v) */
-        if (empty || m >= str_len(v)) {                 /* (at the end: the name, then a bar where the next goes) */
-            x = cv_text_on(12, ty_y(cy, f), f, v, empty ? T_DIM : T_TEXT, T_BG);
-            if (!empty)
-                cv_rrect(x + 1, bt + 2, 3, bh - 4, 1, T_THEME, T_BG);
-        } else {                                        /* (before it, the cursor's letter on the track's colour, after) */
-            str_cpy(b, v, m + 1u);
-            ch[0] = v[m];
-            w = text_w(f, ch);
-            x = cv_text_on(12, ty_y(cy, f), f, b, T_TEXT, T_BG) + 4;   /* (the box 2 px clear of its neighbours) */
-            cv_rrect(x - 2, bt, w + 4, bh, 5, T_THEME, T_BG);
-            cv_text_on(x, ty_y(cy, f), f, ch, T_INK, T_THEME);
-            cv_text_on(x + w + 4, ty_y(cy, f), f, v + m + 1, T_TEXT, T_BG);
-        }
-    }
-    cv_rect(10, 56, 220, 1, T_LINE);
-    cv_blit(0, H_HEAD + 22);
-    {                                                   /* the characters around the cursor's (the cursor's large, in
-                                                         * a ring) */
-        uint32_t at = 0, len = sizeof NM_SET - 1u;
-        int32_t d;
-        char ch = !empty && nm.cur < nm.len ? nm.s[nm.cur] : ' ';
-        while (at < len && NM_SET[at] != ch) at++;
-        if (at >= len) at = 0;
-        cv_begin(240, 46, T_BG);
-        for (d = -3; d <= 3; d++) {
-            uint32_t j = (uint32_t)(((int32_t)at + d + (int32_t)len) % (int32_t)len);
-            int32_t cx = 120 + d * 32;
-            c[0] = NM_SET[j];
-            if (!d) {
-                cv_rrect(cx - 19, 2, 38, 42, 8, T_THEME, T_BG);
-                cv_rrect(cx - 17, 4, 34, 38, 7, T_LIFT, T_THEME);
-            }
-            if (c[0] == ' ')
-                cv_disc(cx, 23, 5, d ? T_DIM : T_TEXT, 0);
-            else if (!d)
-                cv_text_c(cx, ty_y(23, TY_VL), TY_VL, c, T_TEXT, T_LIFT);
-            else
-                cv_text_c(cx, ty_y(23, TY_TX), TY_TX, c, d == 1 || d == -1 ? T_SEC : d == 2 || d == -2 ? T_MID : T_DIM,
-                          T_BG);
-        }
-        cv_blit(0, H_HEAD + 86);
-    }
-    cv_begin(240, 30, T_BG);                            /* ABC / 123: what the white keys type */
-    cv_text_c(94, ty_y(15, TY_TX), TY_TX, "ABC", nm.num ? T_MID : T_THEME, T_BG);
-    cv_text_c(146, ty_y(15, TY_TX), TY_TX, "123", nm.num ? T_THEME : T_MID, T_BG);
-    cv_blit(0, H_HEAD + 138);
-    {                                                   /* the keys: OCT- back, OCT+ Save */
-        int ok = !transport_busy();
-        const char *go = nm.kind == NK_USER_SAVE || nm.kind == NK_PROJ_SAVE ? "Save" : "Rename";
-        int32_t gw = text_w(TY_TX, go) + 42;
-        cv_begin(240, H_FOOT, T_BG);
-        cv_rrect(4, 2, 48, 24, 6, T_SURF, T_BG);
-        cv_icon_mid(20, 14, 16, ICON_X_UNDO, T_MID, T_SURF);
-        cv_rrect(236 - gw, 2, gw, 24, 6, ok ? T_THEME : T_SURF, T_BG);
-        cv_icon_mid(236 - gw + 10, 14, 16, ICON_X_CHECK, ok ? T_INK : T_DIM, ok ? T_THEME : T_SURF);
-        cv_text_on(236 - gw + 32, ty_y(14, TY_TX), TY_TX, go, ok ? T_INK : T_DIM, ok ? T_THEME : T_SURF);
-        cv_blit(0, Y_FOOT);
-    }
+    hz_text(232, h - 16, TY_LB, b, nm.len >= name_limit() ? hz_ct() : T_MID, 1);
 }
+static void nm_draw_name(void) { hz_paint(H_HEAD, 240 - H_HEAD, nm_paint); }
 static void name_draw(void)
 {
     uint8_t st[8] = {nm.kind, (uint8_t)nm.slot, (uint8_t)(nm.slot>>8), nm.len, nm.cur, nm.num, nm.key, nm.tap};

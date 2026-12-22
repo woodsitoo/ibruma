@@ -56,16 +56,6 @@ static const uint32_t ABOUT_QR[29] = {
     0x1BF9275Du, 0x102DF35Du, 0x1DB1E85Du, 0x16A01241u, 0x00D06B7Fu,
 };
 
-static void draw_about_qr(int32_t x, int32_t y)
-{
-    uint32_t row, col;
-    cv_rect(x, y, 74, 74, UI_QR_LIGHT);             /* fixed light / dark, independent of the palette */
-    for (row = 0; row < 29u; row++)
-        for (col = 0; col < 29u; col++)
-            if ((ABOUT_QR[row] >> col) & 1u)
-                cv_rect(x + 8 + (int32_t)col * 2, y + 8 + (int32_t)row * 2, 2, 2, UI_QR_DARK);
-}
-
 /* All notices are in flash. Wrap at the font's actual width, without dropping URL
  * characters; the same layout computes the scroll limit and draws clipped bands.
  * Mixed case here (long text); S throughout, the title in L. */
@@ -114,10 +104,10 @@ static const menu_credit_t MENU_CREDITS[] = {
     {"Emilie Gillet / MIT", MC_TEXT},
     {"https://github.com/pichenettes/eurorack", MC_URL},
     {"", MC_TEXT},
-    {"RUBIK / FONT", MC_TITLE},
-    {"The Rubik Project Authors", MC_TEXT},
+    {"INTER TIGHT / FONT", MC_TITLE},
+    {"The Inter Project Authors", MC_TEXT},
     {"SIL Open Font License 1.1", MC_TEXT},
-    {"https://github.com/googlefonts/rubik", MC_URL},
+    {"https://github.com/rsms/inter", MC_URL},
     {"", MC_TEXT},
     {"VSCO-2 CE + VCSL / SAMPLES", MC_TITLE},
     {"Versilian Studios / CC0 1.0", MC_TEXT},
@@ -171,13 +161,13 @@ static int32_t menu_document(int32_t y, int draw)
         cv_text(6, y + 2, TY_HR, "hertzzz*", T_THEME);
         cv_text(6, y + 60, TY_TX, MELODEE_VERSION, T_TEXT);
         cv_text(6, y + 86, TY_LB, __DATE__, T_MID);
-        draw_about_qr(158, y + 66);
+        mol_asterisk(190, y + 96, 40, T_THEME, T_BG, &(mol_face_t){0});
         for (i = 0; i < BOOT_BY_W * BOOT_BY_H; i++) {  /* by bruma, its logo beside it */
             uint32_t a = (boot_by[i >> 1] >> ((i & 1u) ? 0 : 4)) & 15u;
             if (a) cv_rect(6 + (int32_t)(i % BOOT_BY_W), y + 110 + (int32_t)(i / BOOT_BY_W), 1, 1, ux_mix(T_BG, T_TEXT, (int32_t)a * 100 / 15));
         }
     }
-    y = menu_text("hertzzz*: a chord synthesizer", y + 152, T_SEC, draw);
+    y = menu_text("hertzzz*: chords, drums and MIDI", y + 152, T_SEC, draw);
     y = menu_text("Based on Melodee \xA9 2026 Kerem Kilic, Ellic Studio", y + 6, T_TEXT, draw);
     y = menu_text("and Felucca by Leo Kuroshita, H\xFCgelton Instruments", y, T_TEXT, draw);
     y = menu_text("GPL-3.0-only", y, T_TEXT, draw);
@@ -219,7 +209,7 @@ static void menu_head(void)
 #endif
         ) { draw_head(); return; }
     cv_begin(240, MENU_HEAD, T_BG);
-    cv_text(8, ty_y(MENU_HEAD / 2, TY_TX), TY_TX, ui.menu == 2 ? "About" : "Settings", T_THEME);
+    cv_text(8, ty_y(MENU_HEAD / 2, TY_TX), TY_TX, ui.menu == 2 ? "__about" : "__settings", T_THEME);
     if (ui.menu >= 2) {                               /* the way back at the right, the REC mark before it (then */
         cv_icon_mid(218, MENU_HEAD / 2, 16, ICON_X_UNDO, T_MID, T_BG);   /* (OCT-) */
         draw_rec_mark(196, T_BG);
@@ -259,8 +249,40 @@ static void menu_words(char *d, const char *s, uint32_t n)
         if (!first && d[i] >= 'A' && d[i] <= 'Z') d[i] = (char)(d[i] + 32);
     }
 }
+/* COLOR being turned: every colourway as a tile of its own ground with three of its discs, the one worn ringed and its
+ * name under them; the row again when it is left alone */
+static uint32_t menu_pal_t;
+static uint8_t menu_pal = 0xFF;
+static int menu_pal_on(void) { return ui.menu == 1u && ui.menu_sel == MI_COLOR && menu_pal_t && fm1_ms + 1u - menu_pal_t < 2500u; }
+static void menu_pal_paint(int32_t h)
+{
+    uint32_t i, at = settings.palette % NPALETTES;
+    char n[24], b[8];
+    for (i = 0; i < NPALETTES && i < NELEM(UI_MOL); i++) {
+        int32_t x = 5 + (int32_t)(i % 6u) * 39, y = 6 + (int32_t)(i / 6u) * 46;
+        const ui_mol_t *m = &UI_MOL[i];
+        uint16_t g = UI_PALETTES[i].bg;
+        if (i == at) cv_rrect(x - 3, y - 3, 41, 48, 9, T_TEXT, T_BG), cv_rrect(x - 1, y - 1, 37, 44, 8, T_BG, T_TEXT);
+        else cv_rrect(x, y, 35, 42, 7, T_LINE, T_BG);
+        cv_rrect(x + 1, y + 1, 33, 40, 6, g, i == at ? T_BG : T_LINE);
+        mol_disc(x + 13, y + 14, 8, m->disc[0]);
+        mol_disc(x + 24, y + 26, 6, m->disc[1]);
+        mol_disc(x + 11, y + 31, 4, m->disc[2]);
+    }
+    mol_low(n, UI_PALETTES[at].name, sizeof n);
+    hz_text(10, h - 40, text_w(TY_HR, n) <= 180 ? TY_HR : TY_VL, n, hz_ct(), 0);
+    fmt_int(b, (int32_t)at + 1);
+    str_cpy(b + str_len(b), "/", 2);
+    fmt_int(b + str_len(b), (int32_t)NPALETTES);
+    hz_text(230, h - 38, TY_LB, b, T_MID, 1);
+    hz_text(10, h - 12, TY_LB, "turn to try, it stays", T_MID, 0);
+}
 static void draw_menu(void)
 {
+    if (menu_pal != settings.palette) {
+        if (menu_pal != 0xFFu) menu_pal_t = fm1_ms | 1u;
+        menu_pal = (uint8_t)settings.palette;
+    }
 #if MELODEE_BLE
     if (ui.menu == 3) { draw_ble_page(); return; }
 #endif
@@ -271,7 +293,7 @@ static void draw_menu(void)
                             ua_off_want * 92821u + ua_tracks_want * 324161u +
 #endif
                             song.rec * 65537u + song.sel * 13u +
-                            (ui.menu == 2 ? ui.menu_scroll * 48611u : 0u);
+                            (ui.menu == 2 ? ui.menu_scroll * 48611u : 0u) + (uint32_t)menu_pal_on() * 27644437u;
     if (!ui.force && sig == ui.menu_sig) {
         if (head_shared_status()) draw_head();
         return;
@@ -297,6 +319,7 @@ static void draw_menu(void)
         }
         return;
     }
+    if (menu_pal_on()) { hz_paint(MENU_HEAD, 240 - MENU_HEAD, menu_pal_paint); return; }
     for (pass = 0; pass < 2u; pass++) {
         int32_t top = pass ? MENU_SPLIT : MENU_HEAD;
         for (uint32_t band = 0; band < (uint32_t)((uint32_t)(pass ? 240 - MENU_SPLIT : MENU_SPLIT - MENU_HEAD)); band += CV_MAX / (240)) {
@@ -327,7 +350,7 @@ static void draw_menu(void)
                     value = n ? v : "NONE";
                 }
                 if (i == MI_PICKER) value = PREF_BITS & PREF_PICK_OFF ? "OFF" : "ON";
-                if (i == MI_FONT) value = TY_PIXEL ? "PIXEL" : "RUBIK";
+                if (i == MI_FONT) value = TY_PIXEL ? "PIXEL" : "INTER";
                 if (i == MI_AUTOSAVE) value = settings_autosave ? "ON" : "OFF";
                 if (i == MI_HOME_SEL) value = HS_NAME[home_select()];
                 if (i == MI_GLO_SEL) value = HS_NAME[glo_select()];
@@ -350,13 +373,13 @@ static void draw_menu(void)
                 if (i == MI_COLOR) {                        /* the palette's four track colours as swatches */
                     uint32_t k;
                     int32_t x;
-                    uint16_t bg = sel ? ux_row_sel(T_KNOB(i)) : T_BG;
+                    uint16_t bg = sel ? hz_c() : T_BG;
                     menu_words(v, UI_PALETTES[settings.palette % NPALETTES].name, sizeof v);
                     x = row_draw(y, w, v, T_TEXT, sel, 0, i) - 10 - 16 * 4;
                     for (k = 0; k < 4u; k++)
                     {
-                        if (sel && ux.gloss) cv_rrect(x + 16 * (int32_t)k + 1, y + MENU_RH / 2 - 6, 12, 12, 4, T_INK, bg);
-                        cv_rrect(x + 16 * (int32_t)k + 2, y + MENU_RH / 2 - 5, 10, 10, 3, T_TRK(k), sel && ux.gloss ? T_INK : bg);
+                        if (sel) mol_disc(x + 16 * (int32_t)k + 7, y + MENU_RH / 2, 8, mol_on(bg));
+                        mol_disc(x + 16 * (int32_t)k + 7, y + MENU_RH / 2, sel ? 6 : 5, T_TRK(k));
                     }
                 } else {
                     v[0] = 0;
