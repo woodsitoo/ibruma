@@ -100,6 +100,19 @@ int main(int argc, char **argv)
         section(dir, 6, "ROCK"); gtr_set[GS_PAT] = 5; gtr_set[GS_SHAPE] = 2; bars(R, 0, 4); render(beat());
         bad += done("ROCK");
     }
+    for (uint32_t v = 0; v < 2u; v++) {               /* LOTO, LOTO 2: F# major over a capo at 2, two bars of 6/8 each */
+        static const uint8_t R[4] = {18, 8, 13, 8};   /* Bmaj7 (M7 held) C# F# C# */
+        song.g[G_BPM] = 130; T->p[P_ROOT] = 6;
+        gtr_set[GS_SHAPE] = 0; gtr_set[GS_CAPO] = 2; gtr_set[GS_PAT] = (int16_t)(11u + v);
+        section(dir, 7u + v, v ? "LOTO_2" : "LOTO");
+        for (b = 0; b < 8u; b++) {
+            if (b % 4u == 0u) key_down(4);
+            key_down(R[b % 4u]); render(beat() * 6u - CTL * 2u); key_up(R[b % 4u]);
+            if (b % 4u == 0u) key_up(4);
+            render(CTL * 2u);
+        }
+        render(beat()); bad += done(v ? "LOTO 2" : "LOTO");
+    }
     section(dir, 0, 0);
     printf("%s\n", bad ? "STRUM DEMO FAILED" : "strum demo: all sections ok");
     return bad != 0;

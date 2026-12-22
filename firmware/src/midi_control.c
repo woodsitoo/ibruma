@@ -223,11 +223,13 @@ static void midi_pedal_up(uint32_t ch)
 
 /* Preset/project panic and CC120 must discard ownership so a later pedal-up
  * or note-off cannot release notes subsequently started on another patch. */
+static void gt_forget(uint32_t track);                /* guitar.c */
 static void __attribute__((noinline)) midi_forget_track(uint32_t track)
 {
     uint32_t ch, note;
     for (uint32_t k = 0; k < 27u; k++)
         if (kb_trk[k] == track && kb_chn[k]) { kb_held &= ~(1u << k); key_off(k, &trk[track]); }   /* (HOLD's too) */
+    gt_forget(track);                                   /* (BRÜMA: the guitar's strings) */
     for (uint32_t k = 0; k < MCHORD_N; k++)
         if (mchord[k].id == track + 1u) midi_strum_pending &= ~(1u << k);
     memset(live_held[track], 0, sizeof live_held[track]);

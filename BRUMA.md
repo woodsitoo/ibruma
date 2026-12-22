@@ -40,8 +40,8 @@ What BRÜMA adds (SCL > CHORD, CHRD):
   string one voice; a new chord stops only the strings whose fret moved; a type changed under a held root sounds
   as a hammer-on. A downstroke sweeps up from the bass, an upstroke down over the top strings. STRUM: ON, TUNE (STD
   DROP D DADGAD OPEN G OPEN D OPEN E -1/2), CAPO 0..9, SHAPE (OPEN BARRE POWER TOP 4 JAZZ); STRUM 2: PATRN (OFF 1/4
-  8THS POP FOLK ROCK FUNK REGGAE BALLAD TRAVIS ARPEG: a right hand on the clock's 16ths, going on across chord
-  changes), SPEED (HUMAN: every stroke its own; TIGHT .. HARP), STROKE (DOWN UP ALT), DAMP (LIFT RING PALM). HOLD
+  8THS POP FOLK ROCK FUNK REGGAE BALLAD TRAVIS ARPEG, and LOTO / LOTO 2 in 6/8: a right hand on the clock's 16ths, going on across
+  chord changes; the transport running, a 4/4 one keeps the bar's place), SPEED (HUMAN: every stroke its own; TIGHT .. HARP), STROKE (DOWN UP ALT), DAMP (LIFT RING PALM). HOLD
   (CHORD 2) keeps the chord fretted and the pattern going. Each string goes out over MIDI. One list (SCL), the
   neck under it, and on the CHORD page while STRUM is on.
 - **CHORD 2 > HOLD** (SCL until CHORD 2; `P_CHOLD`, the old slot 45): as on MiniLab 3, the notes last played

@@ -142,6 +142,36 @@ int main(void)
     bad += check("  all let go: the pattern stops, silent", !gt.run && ngated(t) == 0u);
     gtr_set[GS_PAT] = 0;
 
+    /* LOTO: two bars of 6/8, struck on eighths 1 3 4 6, down down up up */
+    {
+        uint32_t on = 0, prev = 0xFFu, n0 = 0, b0;
+        song.g[G_BPM] = 130; gtr_set[GS_PAT] = 11; gtr_set[GS_SPEED] = 1;
+        for (j = 0; j < 6u; j++) n0 += gt.npick[j];
+        key_down(14); prev = n0; b0 = FS * 60u / 130u / 2u / CTL;      /* an eighth, in blocks */
+        for (i = 0; i < b0 * 12u - 8u; i++) {
+            uint32_t n = 0;
+            for (j = 0; j < 6u; j++) n += gt.npick[j];
+            if (n != prev) {
+                uint32_t e = (i + b0 / 4u) / b0;
+                on |= 1u << e;
+            }
+            prev = n;
+            events_block(CTL);
+        }
+        bad += check("PATRN LOTO at 130: eighths 1 3 4 6 of each 6/8 bar, nothing between", on == (0x2Du | 0x2Du << 6));
+        if (on != (0x2Du | 0x2Du << 6)) printf("    eighths %03x\n", on);
+        key_up(14); blocks(4);
+        gtr_set[GS_SPEED] = 0; song.g[G_BPM] = 120;
+    }
+    /* the transport running: a 4/4 pattern keeps the bar's place */
+    gtr_set[GS_PAT] = 3; seq_start();
+    for (i = 0; i < 40000u && !(beat_n == 2u && beat_pos < 2000u); i++) events_block(CTL);
+    key_down(7); blocks(2);
+    bad += check("playing, C pressed on beat 3: POP from its third beat (step 8), and heard at once", gt.step == 8u && gt.snd[1]);
+    midi_forget_track(0);
+    bad += check("  a panic: the strings own nothing", !(gt.snd[0] | gt.snd[1] | gt.snd[2] | gt.snd[3] | gt.snd[4] | gt.snd[5]));
+    key_up(7); seq_stop(); blocks(4); gtr_set[GS_PAT] = 0;
+
     /* the type under a held root: a hammer-on */
     key_down(7); blocks(100);
     key_down(4); blocks(20);

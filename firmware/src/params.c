@@ -83,12 +83,12 @@ enum { GS_ON, GS_TUNE, GS_CAPO, GS_SHAPE, GS_PAT, GS_SPEED, GS_STROKE, GS_DAMP, 
 static const char *const N_GTUNE[] = {"STD", "DROP D", "DADGAD", "OPEN G", "OPEN D", "OPEN E", "-1/2"};
 static const char *const N_GSHAPE[] = {"OPEN", "BARRE", "POWER", "TOP 4", "JAZZ"};
 static const char *const N_GPAT[] = {"OFF", "1/4", "8THS", "POP", "FOLK", "ROCK", "FUNK", "REGGAE", "BALLAD", "TRAVIS",
-                                     "ARPEG"};
+                                     "ARPEG", "LOTO", "LOTO 2"};
 static const char *const N_GSPEED[] = {"HUMAN", "TIGHT", "FAST", "MED", "SLOW", "LAZY", "HARP"};
 static const char *const N_GDAMP[] = {"LIFT", "RING", "PALM"};
 static int16_t gtr_set[GS_N];
 static const uint8_t GS_BITS[GS_N] = {1, 3, 4, 3, 4, 3, 2, 2};   /* (22 bits) */
-static const uint8_t GS_MAX[GS_N] = {1, 6, 9, 4, 10, 6, 2, 2};
+static const uint8_t GS_MAX[GS_N] = {1, 6, 9, 4, 12, 6, 2, 2};
 static uint32_t gtr_pack(void)
 {
     uint32_t w = 0, at = 0, i;

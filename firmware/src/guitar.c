@@ -31,10 +31,10 @@ static const int8_t GT_TUNING[7][GT_NS] = {
     {40, 47, 52, 56, 59, 64},                         /* OPEN E: E B E G# B E */
     {39, 44, 49, 54, 58, 63},                         /* a half step down */
 };
-/* the patterns, a bar of 16ths: D down, d a light down, U up (top four), u a light up (top three), X a muted scratch,
- * P palm-muted low strings, k a short chop up (reggae), B the bass, b the other bass, + the bass and the top string,
+/* the patterns, in 16ths (16 a bar of 4/4; 12 or 24 one or two of 6/8): D down, A an accented up (top four), d a light down, U up (top four), u a light up (top three), X a muted scratch,
+ * P palm-muted low strings, k a short chop up (reggae), B the bass, b the other bass, + the bass and the top string, & the other bass and the B string,
  * 0..5 a string (0 the low E; muted: the next one sounding), . nothing */
-static const char *const GT_PAT[11] = {
+static const char *const GT_PAT[] = {
     0,
     "D...D...D...D...",                               /* 1/4 */
     "D.U.D.U.D.U.D.U.",                               /* 8THS */
@@ -46,6 +46,10 @@ static const char *const GT_PAT[11] = {
     "B.3.4.5.4.3.4.3.",                               /* BALLAD: an arpeggio */
     "+.4.b.3.B.4.b.5.",                               /* TRAVIS: the thumb alternating, the fingers between */
     "B.2.3.4.5.4.3.2.",                               /* ARPEG: up and down */
+    /* two bars of 6/8, the feel of a 130 BPM bedroom-pop take: the hand swings an eighth each way and strikes on
+     * eighths 1 3 4 6 (down, down, up, up), 1 and 4 the accents, the pickup into the first bar a little stronger */
+    "D...d.A...u.D...d.A...U.",                       /* LOTO: strummed */
+    "+...3.&...3.+...3.&.2.3.",                       /* LOTO 2: the same, picked */
 };
 enum { GK_ALL, GK_TOP4, GK_TOP3, GK_LOW3 };
 enum { GG_RING, GG_MUTE, GG_SHORT, GG_PALM };
@@ -318,15 +322,19 @@ static void gt_pick1(uint32_t s, uint32_t v)
     if (s >= GT_NS) return;
     gt_push(0, s, v, GG_RING);
 }
-static void gt_pat_step(void)
+static const char *gt_pat(void) { return GT_PAT[(uint32_t)gtr_set[GS_PAT] % NELEM(GT_PAT)]; }
+static uint32_t gt_pat_len(void) { return gt_pat() ? str_len(gt_pat()) : 16u; }
+static void gt_pat_step(int press)                    /* press: the chord just pressed, always heard */
 {
-    const char *p = GT_PAT[(uint32_t)gtr_set[GS_PAT] % 11u];
+    const char *p = gt_pat();
     char c;
     if (!p) return;
-    c = p[gt.step & 15u];
+    c = p[gt.step % gt_pat_len()];
+    if (press && c == '.') c = p[0] == '.' ? 'd' : p[0];
     switch (c) {
     case 'D': gt_strum(0, GK_ALL, 104, GG_RING); break;
     case 'd': gt_strum(0, GK_ALL, 80, GG_RING); break;
+    case 'A': gt_strum(1, GK_TOP4, 99, GG_RING); break;
     case 'U': gt_strum(1, GK_TOP4, 86, GG_RING); break;
     case 'u': gt_strum(1, GK_TOP3, 68, GG_RING); break;
     case 'X': gt_strum(0, GK_ALL, 48, GG_MUTE); break;
@@ -335,20 +343,23 @@ static void gt_pat_step(void)
     case 'B': gt_pick1(gt_bass(0), 100); break;
     case 'b': gt_pick1(gt_bass(1), 92); break;
     case '+': gt_pick1(gt_bass(0), 100); gt_pick1(gt_near(5), 84); break;
+    case '&': gt_pick1(gt_bass(1), 96); gt_pick1(gt_near(4), 86); break;
     default:
         if (c >= '0' && c <= '5') gt_pick1(gt_near((uint32_t)(c - '0')), 78 + (uint32_t)(c - '0') * 3u);
         break;
     }
     gt_fire();
 }
-/* the pattern from now, on the clock's 16ths: its first step now (a press past the middle of a 16th: the next one) */
+/* the pattern from now, on the clock's 16ths (a press past the middle of a 16th: the next one). The transport running
+ * and the pattern a bar of 4/4: from the bar's place, so its accents fall on the song's; else from its first step */
 static void gt_pat_start(void)
 {
     uint32_t frac = beat_pos % GT_STEP;
     gt.run = 1;
-    gt.step = 0;
+    gt.step = song.playing && gt_pat_len() == 16u
+                  ? (uint8_t)((beat_n * 4u + (beat_pos + GT_STEP / 2u) / GT_STEP) & 15u) : 0u;
     gt.pos = frac < GT_STEP / 2u ? (int32_t)frac : (int32_t)frac - (int32_t)GT_STEP;
-    gt_pat_step();
+    gt_pat_step(1);
 }
 static void gt_lift(void)                             /* the fretting hand off the neck */
 {
@@ -357,6 +368,11 @@ static void gt_lift(void)                             /* the fretting hand off t
     gt.rkey = 0;
     if (gtr_set[GS_DAMP] != 1) gt_stop_all();
     gt_open_strings();
+}
+/* a panic, another sound or project on the track (midi_forget_track): its notes are gone, the strings own none */
+static void gt_forget(uint32_t track)
+{
+    if (track == gt.trk) gt_stop_all();
 }
 static void gt_reset(void)                            /* everything off (STRUM off, another track) */
 {
@@ -467,8 +483,8 @@ static void gt_tick(uint32_t n)
         gt.pos += (int32_t)n;
         while (gt.run && gt.pos >= (int32_t)GT_STEP) {
             gt.pos -= (int32_t)GT_STEP;
-            gt.step = (uint8_t)((gt.step + 1u) & 15u);
-            gt_pat_step();
+            gt.step = (uint8_t)((gt.step + 1u) % gt_pat_len());
+            gt_pat_step(0);
         }
     }
     gt.busy = 0;
