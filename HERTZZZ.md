@@ -30,6 +30,13 @@ What hertzzz adds (SCL > CHORD, CHRD):
 
 - **Power-on is a plain MIDI keyboard**: a key a note, inside and over MIDI, until CHORD or STRUM is turned on
   (`keys_plain`: CHORD, STRUM and HOLD start OFF whatever the settings, the BOOT project or the template hold).
+- **The chord keys choose in every mode** of CHORD but AUTO (`chord_mode_sel`): none held, DIA3 .. POW play their own
+  chord; a type held replaces it, a seventh its seventh, 6 and 9 add.
+- **CHORD or STRUM, one at a time** (`gt_one`): turning one on turns the other off. STRUM keeps the scale of KEYS, SCALE
+  or SCALE+ if CHORD was in one of them.
+- **Time signature** (SEQ > TEMPO KNOB 4, TIME; `meter.c`): 2/4 to 7/4, 5/8, 6/8, 7/8, 9/8, 12/8. The metronome, the
+  count-in, STRUM's patterns, CAPTURE and the song's bars follow it, and patterns of whole bars change length with it.
+  Saved with the project. MIDI clock carries no signature: a DAW keeps its own.
 - **KEYS**: F3..B3 choose the chord (F3 6, F#3 DIM, G3 m7, G#3 MIN, A3 M7, A#3 MAJ, B3 9; MIN + MAJ sus4,
   DIM + MAJ aug, all three black keys a power chord); C4 up plays any root. No chord key: the scale's own triad.
 - **SCALE**: every chord stays in the scale. The keys from C4 keep their notes; only those in the scale play and

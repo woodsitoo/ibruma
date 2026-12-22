@@ -87,6 +87,11 @@ static const char *const N_GPAT[] = {"OFF", "1/4", "8THS", "POP", "FOLK", "ROCK"
 static const char *const N_GSPEED[] = {"HUMAN", "TIGHT", "FAST", "MED", "SLOW", "LAZY", "HARP"};
 static const char *const N_GDAMP[] = {"LIFT", "RING", "PALM"};
 static int16_t gtr_set[GS_N];
+/* TEMPO's TIME (meter.c): the song's time signature */
+static const struct { uint8_t n, d; } SIG[] = {{2, 4}, {3, 4}, {4, 4}, {5, 4}, {6, 4}, {7, 4}, {5, 8}, {6, 8}, {7, 8}, {9, 8}, {12, 8}};
+static const char *const N_SIG[] = {"2/4", "3/4", "4/4", "5/4", "6/4", "7/4", "5/8", "6/8", "7/8", "9/8", "12/8"};
+#define SIG_44 2
+static int16_t song_sig = SIG_44, sig_cell;
 static const uint8_t GS_BITS[GS_N] = {1, 3, 4, 3, 4, 3, 2, 2};   /* (22 bits) */
 static const uint8_t GS_MAX[GS_N] = {1, 6, 9, 4, 12, 6, 2, 2};
 static uint32_t gtr_pack(void)
@@ -644,6 +649,7 @@ typedef struct {
     {t " POINT", FAM_EDIT, SC_CZ1, GR_NONE, {LCZ_EBASE(l, e) + 16, LCZ_EBASE(l, e) + 17, 0xFF, 0xFF}}
 
 #define G_GTR 0xF5u                                     /* SCL > STRUM: 0xF5..0xFC, gtr_set (the device's) */
+#define G_SIG 0xF4u                                     /* TEMPO > TIME: the time signature (sig_cell; meter.c) */
 #define G_ACCID 0xFDu                                   /* SCL > NOTES: sharps or flats (note_accid, the device's) */
 #define G_PROJECT_RECQ 0xFEu                            /* shared recording QNT, mirrored in track slots for storage/protocol compatibility */
 static const page_t PAGES[] = {
@@ -757,7 +763,7 @@ static const page_t PAGES[] = {
     {"ARP 2", FAM_ARP, SC_TRACK, GR_NONE, {P_ASWING, P_APROB, P_AHOLD, P_AORDER}},
     {"NOTES", FAM_SEQ, SC_STEP, GR_ROLL, {0, 1, 2, 3}},
     {"PATTERN", FAM_SEQ, SC_TRACK, GR_STEPS, {P_SLEN, P_SDIV, P_SSWING, P_SGATE}},
-    {"TEMPO", FAM_SEQ, SC_GLOBAL, GR_NONE, {G_BPM, G_SWING, G_PROJECT_RECQ, 0xFF}},   /* project speed, swing and recording grid */
+    {"TEMPO", FAM_SEQ, SC_GLOBAL, GR_NONE, {G_BPM, G_SWING, G_PROJECT_RECQ, G_SIG}},   /* project speed, swing and recording grid */
     {"MIXER", FAM_TRK, SC_TRK, GR_TRK, {0, 1, 2, 3}},   /* GLO button; LEVEL PAN MUTE */
     {"PATTERNS", FAM_SEQ, SC_GLOBAL, GR_PATGRID, {0xFF, 0xFF, 0xFF, 0xFF}},   /* the 4 x 8 grid: KNOB k track k's (ui_stage.c) */
     {"SONG", FAM_SEQ, SC_GLOBAL, GR_SONG, {0xFF, 0xFF, 0xFF, 0xFF}},
@@ -926,6 +932,12 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
         static const param_desc_t accid = PE("NOTES", N_ACC, 0);
         *valp = &note_accid;
         return &accid;
+    }
+    if (id == G_SIG && pg->scope == SC_GLOBAL) {     /* TEMPO's TIME: a copy (ui_input.c edit_param: sig_set) */
+        static const param_desc_t time = PE("TIME", N_SIG, SIG_44);
+        sig_cell = song_sig;
+        *valp = &sig_cell;
+        return &time;
     }
     if (id == G_PROJECT_RECQ) {                      /* TEMPO's project-wide recording quantization */
         *valp = &TSEL->p[P_RECQ];

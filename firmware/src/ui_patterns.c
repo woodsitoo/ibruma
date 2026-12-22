@@ -58,16 +58,14 @@ static void pat_timing(uint32_t k, uint32_t b, uint32_t *len, uint32_t *div)
     *len = (uint32_t)pattern_timing(k, b, 0);
     *div = (uint32_t)pattern_timing(k, b, 1);
 }
-/* its bars, whole ones up (N_DIV: a step of 1/4 .. 4BAR; steps in 4 bars) */
+/* its bars of the song's TIME (meter.c), whole ones up */
 static uint32_t pat_bars(uint32_t k, uint32_t b)
 {
     if (b == CHAIN_REST) return 1;
-    static const uint8_t SPB4[] = {16, 32, 64, 128, 48, 96, 8, 4, 2, 1};
-    uint32_t len, div, s;
+    uint32_t len, div, s = sig_bar_units();
     pat_timing(k, b, &len, &div);
-    s = SPB4[div < NELEM(SPB4) ? div : 2u];
     len = len ? len : 1u;
-    return (len * 4u + s - 1u) / s;
+    return (len * seq_div_samples(div) + s - 1u) / s;
 }
 /* row r's letter: its four patterns' set; A the first set the song plays, B the next new one .. */
 static char row_letter(const uint8_t (*pat)[NTRK], uint32_t r)
@@ -375,7 +373,7 @@ static void sg_frame(void)
         const track_t *t = &trk[0];
         uint32_t len = t->p[P_SLEN] ? (uint32_t)t->p[P_SLEN] : 1u, rep = chain_config.row[chain.row].repeat;
         uint32_t done = rep > chain.remaining ? rep - chain.remaining : 0u, at;
-        if (chain_patterns[chain.row][0] >= NPAT) { len = 16u; at = done * len + chain.rest_pos / seq_div_samples(2u); }
+        if (chain_patterns[chain.row][0] >= NPAT) { len = sig_steps(2u); at = done * len + chain.rest_pos / seq_div_samples(2u); }
         else at = done * len + t->seq_idx % len;
         if (chain.row >= sg.first && chain.row < sg.first + SG_COLS)
             sg.px = 8 + SG_COL_W * (int32_t)(chain.row - sg.first) + (int32_t)(at * SG_COL_W / (rep * len));

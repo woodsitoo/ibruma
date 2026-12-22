@@ -23,6 +23,8 @@
  * outside the scale stay dark but play the chords borrowed from the parallel key (chord_borrow): in C major
  * Db (bII, Neapolitan), Eb (bIII), F#dim (#iv, passing), Ab (bVI), Bb (bVII); in A minor Bb (bII), C#m (iii of
  * A major), F#m (vi), G#dim (vii).
+ * The fixed modes (DIA3 .. POW): the chord keys choose there too (chord_mode_sel). None held, the mode's own chord; a
+ * type held takes the place of the mode's, a seventh that of its seventh, 6 and 9 add to it.
  * A chord key pressed or let go while a root is held changes that chord at once: only the tones that differ
  * start or end (seq.c key_revoice), so C held, then 9: D joins the ringing C E G. A MIDI note into the track uses
  * the keys held when it starts. VOIC (CLOSE, OPEN, INV1, INV2, +OCT) voices the result. */
@@ -34,7 +36,21 @@ static uint32_t kb_csel;                  /* the keys pressed as chord keys: the
 
 static int chord_keys_on(const track_t *t)
 {
-    return t->p[P_CHRD] >= CH_KEYS && t->p[P_CHRD] <= CH_BORROW && !chord_kit(t) && !micro_active(t);
+    uint32_t c = (uint32_t)t->p[P_CHRD];
+    return c && c <= CH_BORROW && c != CH_AUTO && c != CH_MELODY && !chord_kit(t) && !micro_active(t);
+}
+/* the chord keys a fixed mode stands for, with those held (s) on top */
+static uint32_t chord_mode_sel(uint32_t mode, uint32_t s)
+{
+#define B(k) (1u << (k))
+    static const uint8_t OWN[CH_POW + 1u] = {0, 0, 0, B(CSEL_MAJ), B(CSEL_MIN), B(CSEL_MAJ) | B(CSEL_M7), B(CSEL_MAJ) | B(CSEL_MAJ7),
+                                             B(CSEL_MIN) | B(CSEL_M7), B(CSEL_MIN) | B(CSEL_MAJ), B(CSEL_DIM) | B(CSEL_MIN) | B(CSEL_MAJ)};
+    const uint32_t type = B(CSEL_DIM) | B(CSEL_MIN) | B(CSEL_MAJ), sev = B(CSEL_M7) | B(CSEL_MAJ7);
+#undef B
+    uint32_t own = mode <= CH_POW ? OWN[mode] : 0u;
+    if (s & type) own &= ~type;
+    if (s & sev) own &= ~sev;
+    return own | s;
 }
 static int chord_scale_on(const track_t *t)
 {
@@ -198,7 +214,7 @@ static uint32_t chord_scale2_tones(const track_t *t, int32_t *root, int32_t *iv)
  * number (1..CHORD_MAX); with no type held *root may move down onto the scale (DIA3) */
 static uint32_t chord_keys_tones_m(const track_t *t, uint32_t mode, int32_t *root, int32_t *iv)
 {
-    uint32_t s = chord_sel, n = 0, i, j, sc = mode == CH_SCALE;
+    uint32_t s = chord_mode_sel(mode, chord_sel), n = 0, i, j, sc = mode == CH_SCALE;
     uint32_t dim = (s >> CSEL_DIM) & 1u, mi = (s >> CSEL_MIN) & 1u, ma = (s >> CSEL_MAJ) & 1u;
     int32_t tone[8], third = -1, fifth = -1, d[CHORD_MAX + 1u];
     int32_t q = *root, r;

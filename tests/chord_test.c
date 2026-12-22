@@ -567,7 +567,7 @@ static int keys_chord_mode(void)
     bad += check("  C4 up: silent", !ngated(t));
     t->p[P_CHRD] = CH_DIA3;
     key_down(K_AS3);
-    bad += check("other modes: F3..B3 play notes as before (A#3 in C major DIA3: Am)", gated_is(t, (const uint8_t[]){57, 60, 64, 0}) && !chord_sel);
+    bad += check("the fixed modes too: F3..B3 choose the chord, silent alone (A#3 in DIA3: MAJ)", !ngated(t) && chord_sel == 1u << CSEL_MAJ);
     key_up(K_AS3);
     t->p[P_CHRD] = CH_KEYS;
     midi(0x90, 60, 100);

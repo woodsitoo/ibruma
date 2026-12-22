@@ -589,7 +589,8 @@ static void vabove(void)                                /* the kit from above, l
 static void vmetro(void)
 {
     float b = song.playing ? (float)beat_n + (float)beat_pos / (float)MIDI_BEAT_UNITS : vis.b, a = 0.094f * vsn(b * 0.5f + 0.25f), c = vcs(a + 4.0f), s = vsn(a + 4.0f);
-    uint32_t q, k = (uint32_t)b & 3u;
+    uint32_t q, m = sig_beats(), k = song.playing ? sig_beat() : (uint32_t)(b * (float)SIG[sig_i()].d * 0.25f) % m;
+    float dy = m > 4u ? 176.0f / (float)(m - 1u) : 44.0f, r = m > 7u ? 7.0f : m > 5u ? 12.0f : 15.0f;
     char v[8];
     vset(0, 1, 0, 0);
     vP4(106, 42, 148, 42, 186, 240, 68, 240, VW); vP4(112, 50, 142, 50, 176, 240, 78, 240, VK);
@@ -598,7 +599,8 @@ static void vmetro(void)
     vP4(127 + 122 * s - 15 * c, 206 - 122 * c - 15 * s, 127 + 122 * s + 15 * c, 206 - 122 * c + 15 * s, 127 + 98 * s + 10 * c, 206 - 98 * c + 10 * s, 127 + 98 * s - 10 * c, 206 - 98 * c - 10 * s, VK);
     vP4(127 + 120 * s - 13 * c, 206 - 120 * c - 13 * s, 127 + 120 * s + 13 * c, 206 - 120 * c + 13 * s, 127 + 99 * s + 8 * c, 206 - 99 * c + 8 * s, 127 + 99 * s - 8 * c, 206 - 99 * c - 8 * s, VQ);
     vP4(64, 200, 190, 200, 190, 240, 64, 240, VW); vD(127, 206, 8, VK);
-    for (q = 0; q < 4u; q++) vTg(24, 62 + (float)q * 44.0f, q == k ? 15 : 9, q == k ? 0 : 1);
+    for (q = 0; q < m; q++) vTg(24, (m > 4u ? 50.0f : 62.0f) + (float)q * dy, q == k ? r : r * 0.6f, q == k ? 0 : 1);   /* the bar's beats */
+    hz_text(236, 164, TY_TX, N_SIG[sig_i()], hz_ct(), 1);
     fmt_int(v, song.g[G_BPM]);
     hz_text(236, 194, TY_TX, v, T_TEXT, 1);
 }

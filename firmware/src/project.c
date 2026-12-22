@@ -700,6 +700,7 @@ static void project_capture(project_t *p)
     p->size = sizeof *p;
     for (i = 0; i < G_COUNT; i++)
         p->g[i] = song.g[i];
+    sig_put_wire(p->g);
     p->sel = song.sel;
     p->parts = (uint8_t)cap_tracks();
     p->phys = PROJ_PHYS;
@@ -952,6 +953,7 @@ static int project_restore_runtime(const project_t *input)
     for (i = 0; i < G_COUNT; i++)
         if (i != G_SLOT && i != G_LOAD && i != G_SAVE && i != G_CLOCK)   /* CLK: the device's (a backup: ed_bk_clock) */
             song.g[i] = global_reserved(i) ? 0 : (int16_t)clamp(p->g[i], GP[i].min, GP[i].max);
+    sig_take_wire(p->g);
     shared_fx_normalize(song.g);
     for (k = PROJ_TRK; k < NTRK; k++) {                 /* the MIDI-only tracks: as a new one starts (an FBKL record's
                                                          * tail: theirs, bank_restore_tail) */
@@ -1210,6 +1212,7 @@ static void template_save(void)
     memset(&tmpl, 0, sizeof tmpl);
     for (i = 0; i < PROJ_GLOBALS; i++)
         tmpl.g[i] = song.g[i];
+    sig_put_wire(tmpl.g);
     for(i=0;i<FX_SLOTS*FX_PARAMS;i++)tmpl.master[i]=(uint8_t)song.g[G_MFXTYPE+i];
     tmpl.master[12]=(uint8_t)song.g[G_FXRETURN];
     tmpl.master[13]=(uint8_t)song.g[G_FXMODE];
@@ -1300,6 +1303,7 @@ static void template_load(void)
         track_defaults_steps(&trk[k]);                /* every pattern empty */
         pat_last[k] = 0;
         pat_sig[k] = steps_sig(&trk[k]);
+        sig_refit(k, SIG_44);                         /* (its empty patterns a bar of its TIME) */
     }
     proj_cur = PROJ_NO_SLOT;
     song.g[G_SLOT] = (int16_t)(project_free_slot() + 1u);
@@ -1332,6 +1336,8 @@ static void project_new_blank(void)
     fm1_irq_on();
     for (i = 0; i < G_COUNT; i++)
         song.g[i] = GP[i].def;
+    song_sig = SIG_44;
+    memset(sig_len, 0, sizeof sig_len);
     for (k = 0; k < 4u; k++)
         song.g[GLO_KEPT[k]] = kept[k];
     undo_depth++;

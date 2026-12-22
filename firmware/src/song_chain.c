@@ -7,6 +7,7 @@
 static chain_config_t chain_config;
 #include "song_sound.c"
 #include "pattern.c"
+#include "meter.c"                               /* the time signature */
 static struct {
     uint8_t original[NTRK];
     chain_config_t config;
@@ -102,7 +103,7 @@ static uint32_t chain_block_end(uint32_t row, uint32_t track)
 static uint64_t chain_row_samples(uint32_t row)
 {
     uint32_t bank = chain_patterns[row][0];
-    if (bank >= NPAT) return (uint64_t)16u * seq_div_samples(2u) * chain_config.row[row].repeat;
+    if (bank >= NPAT) return (uint64_t)sig_bar_units() * chain_config.row[row].repeat;
     uint32_t len = (uint32_t)pattern_timing(0, bank, 0);
     uint32_t period = seq_div_samples((uint32_t)pattern_timing(0, bank, 1));
     int32_t swing = clamp(pattern_timing(0, bank, 2) + song.g[G_SWING], 0, SWING_MAX);
@@ -223,8 +224,8 @@ static void chain_tick(uint32_t n)
     uint32_t position;
     int timed = chain_patterns[chain.row][0] >= NPAT;
     if (timed) {
-        /* Rests and continuations retain the section's four-beat clock. */
-        length = 16u * seq_div_samples(2u);
+        /* Rests and continuations retain the section's clock, a bar long. */
+        length = sig_bar_units();
         position = chain.rest_pos;
         chain.rest_pos += n;
     } else {

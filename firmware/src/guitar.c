@@ -70,6 +70,24 @@ static struct {
 } gt;
 static uint32_t kb_gtr;                               /* the keys the guitar took (their release is its) */
 
+/* CHORD or STRUM, one at a time (gt_one): the last one turned on turns the other off. STRUM's chords go on as the
+ * track's CHORD had them when it was KEYS, SCALE or SCALE+ (gt_mode; 0: KEYS) */
+static uint8_t gt_mode[NTRK], gt_was;
+static void gt_one(void)
+{
+    uint32_t k, any = 0;
+    if (gtr_set[GS_ON] && !gt_was)
+        for (k = 0; k < NTRK; k++) {
+            int32_t c = trk[k].p[P_CHRD];
+            gt_mode[k] = c == CH_KEYS || c == CH_SCALE || c == CH_BORROW ? (uint8_t)c : 0u;
+            trk[k].p[P_CHRD] = CH_OFF;
+        }
+    else if (gtr_set[GS_ON]) {
+        for (k = 0; k < NTRK; k++) any |= trk[k].p[P_CHRD] != CH_OFF;
+        if (any) gtr_set[GS_ON] = 0;
+    }
+    gt_was = gtr_set[GS_ON] != 0;
+}
 static int gt_on(const track_t *t) { return gtr_set[GS_ON] && !drum_track(t) && !chord_kit(t) && !micro_active(t); }
 static int32_t gt_open(uint32_t s) { return GT_TUNING[(uint32_t)gtr_set[GS_TUNE] % 7u][s] + gtr_set[GS_CAPO]; }
 static uint32_t gt_note(uint32_t s)
@@ -151,7 +169,7 @@ static void gt_open_strings(void)                     /* no chord: the strings o
 static __attribute__((noinline)) void gt_shape(const track_t *t, int32_t root)
 {
     int32_t iv[CHORD_MAX + 1u], r = root, best = -100000, open[GT_NS];
-    uint32_t mode = t->p[P_CHRD] >= CH_KEYS && t->p[P_CHRD] <= CH_BORROW ? (uint32_t)t->p[P_CHRD] : CH_KEYS;
+    uint32_t mode = gt_mode[trk_index(t)] ? gt_mode[trk_index(t)] : (uint32_t)CH_KEYS;
     uint32_t n = chord_keys_tones_m(t, mode, &r, iv), shape = (uint32_t)gtr_set[GS_SHAPE] % 5u, i, s, b, p;
     uint32_t pcs = 0, need, rpc;
     int8_t f[GT_NS], bf[GT_NS];
@@ -352,12 +370,13 @@ static void gt_pat_step(int press)                    /* press: the chord just p
 }
 /* the pattern from now, on the clock's 16ths (a press past the middle of a 16th: the next one). The transport running
  * and the pattern a bar of 4/4: from the bar's place, so its accents fall on the song's; else from its first step */
+static uint8_t gt_in;                                 /* the 16th of the bar */
 static void gt_pat_start(void)
 {
     uint32_t frac = beat_pos % GT_STEP;
     gt.run = 1;
-    gt.step = song.playing && gt_pat_len() == 16u
-                  ? (uint8_t)((beat_n * 4u + (beat_pos + GT_STEP / 2u) / GT_STEP) & 15u) : 0u;
+    gt_in = song.playing ? (uint8_t)((bar_pos + GT_STEP / 2u) / GT_STEP % (sig_bar_units() / GT_STEP)) : 0u;
+    gt.step = song.playing && (gt_pat_len() == 16u || song_sig != SIG_44) ? (uint8_t)(gt_in % gt_pat_len()) : 0u;
     gt.pos = frac < GT_STEP / 2u ? (int32_t)frac : (int32_t)frac - (int32_t)GT_STEP;
     gt_pat_step(1);
 }
@@ -464,6 +483,7 @@ static void gt_tick(uint32_t n)
     uint32_t i;
     if (gt.busy) return;                              /* (a note it starts may advance the clock: not again here) */
     gt.busy = 1;
+    gt_one();
     if (!gtr_set[GS_ON]) {
         if (gt.has || gt.run || gt.qn || gt.sent || gt.snd[0] | gt.snd[1] | gt.snd[2] | gt.snd[3] | gt.snd[4] | gt.snd[5])
             gt_reset();
@@ -484,6 +504,10 @@ static void gt_tick(uint32_t n)
         while (gt.run && gt.pos >= (int32_t)GT_STEP) {
             gt.pos -= (int32_t)GT_STEP;
             gt.step = (uint8_t)((gt.step + 1u) % gt_pat_len());
+            if (++gt_in >= sig_bar_units() / GT_STEP) {      /* a bar that is not 4/4: the pattern from its top, cut or gone round */
+                gt_in = 0;
+                if (song_sig != SIG_44 && gt_pat_len() % (sig_bar_units() / GT_STEP)) gt.step = 0;
+            }
             gt_pat_step(0);
         }
     }

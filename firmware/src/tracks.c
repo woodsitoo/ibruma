@@ -106,6 +106,8 @@ static void track_blank(uint32_t k)
     pattern_switch(t, 0);
     t->pattern_next = 0xff;
     t->pattern_gen++;
+    memset(sig_len[k % NTRK], 0, sizeof sig_len[0]);
+    sig_refit(k % NTRK, SIG_44);                        /* (a bar of the song's TIME) */
     for (r = 0; r < CHAIN_ROWS; r++)
         chain_patterns[r][k % NTRK] = 0;
     fm1_irq_on();

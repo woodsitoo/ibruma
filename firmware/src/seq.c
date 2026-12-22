@@ -1088,10 +1088,11 @@ static void keyboard_block(void)
 #include "click.c"
 static volatile uint32_t cin_left;
 static uint32_t cin_pos, cin_total;
+static uint32_t cin_beat(void) { return beat_samples() * 4u / SIG[sig_i()].d; }
 static uint8_t cin_note[NTRK][8],cin_vel[NTRK][8],cin_n[NTRK];
 static void countin_note(track_t *t,uint32_t note,uint32_t vel)
 {
-    if(cin_left!=1u || cin_pos<beat_samples()/2u)return;
+    if(cin_left!=1u || cin_pos<cin_beat()/2u)return;
     uint32_t tr=trk_index(t),i;for(i=0;i<cin_n[tr] && cin_note[tr][i]!=note;i++);
     if(i<8u){cin_note[tr][i]=note;cin_vel[tr][i]=vel;if(i==cin_n[tr])cin_n[tr]++;}
 }
@@ -1175,7 +1176,7 @@ static void seq_start(void)
     cap_track = song.sel;
     jam.n = 0;
     song.tick = 0;
-    beat_pos = 0; beat_n = 0;                      /* the ARP LED's beat from the top too */
+    beat_pos = 0; beat_n = 0; bar_pos = 0;                      /* the ARP LED's beat from the top too */
     song.playing = 1;
     if (click_wanted()) click_req=2;
 }
@@ -1541,8 +1542,9 @@ static void seq_advance_part(uint32_t n)
     while (beat_pos >= beat) {
         beat_pos -= beat;
         beat_n = (beat_n + 1u) & 3u;
-        if(song.playing && click_wanted())click_req=beat_n?1:2;
     }
+    i = bar_tick(n);                                    /* the metronome: the signature's beats (meter.c) */
+    if (i && song.playing && click_wanted()) click_req = (uint8_t)i;
 }
 
 static void seq_advance(uint32_t n)
@@ -1578,7 +1580,7 @@ static void events_block(uint32_t n)
         if (clock_mode)
             midi_clock_transport(0xFAu, fm1_ms);
         else if(settings_countin && song.rec && !chain.armed && !chain.running) {
-            seq_stop(); memset(cin_n,0,sizeof cin_n);cin_total=cin_left=settings_countin*4u; cin_pos=0; click_req=2;
+            seq_stop(); memset(cin_n,0,sizeof cin_n);cin_total=cin_left=settings_countin*sig_beats(); cin_pos=0; click_req=2;
         } else seq_start();
         transport_req = 0;
     } else if (transport_req == 2u) {
@@ -1748,13 +1750,13 @@ static void events_block(uint32_t n)
     } else {
         uint32_t left=n;
         if(cin_left) {
-            uint32_t beat=beat_samples();if(cin_pos>=beat)cin_pos=beat-1u;
+            uint32_t beat=cin_beat();if(cin_pos>=beat)cin_pos=beat-1u;
             while(cin_left && left) {
                 uint32_t take=beat-cin_pos; if(take>left)take=left;
                 cin_pos+=take; left-=take;
                 if(cin_pos>=beat) {
                     cin_pos=0; cin_left--;
-                    if(cin_left)click_req=((cin_total-cin_left)&3u)?1:2;
+                    if(cin_left)click_req=((cin_total-cin_left)%sig_beats())?1:2;
                     else { seq_start(); seq_advance(0);
                         for(uint32_t tr=0;tr<NTRK;tr++)if(rec_on(&trk[tr]) && !trk[tr].p[P_AMODE])
                           for(uint32_t i=0;i<cin_n[tr];i++) { uint32_t note=cin_note[tr][i];

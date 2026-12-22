@@ -106,7 +106,7 @@ static uint32_t arp_led(void)
     uint32_t k, on = 0, b = seq_beat_samples();
     for (k = 0; k < NTRK; k++)
         on |= trk[k].p[P_AMODE] && trk[k].nheld;
-    return !on ? 2u : beat_pos < (beat_n ? b / 6u : b / 2u);
+    return !on ? 2u : beat_pos < (bar_pos >= b ? b / 6u : b / 2u);
 }
 
 /* PATTERNS while unarmed, or SEQ held: the white keys F3 .. G5 are the selected track's patterns (a part's 16, a
@@ -713,11 +713,13 @@ static void capture_take(void)
     }
     if (!n) { ui_message("NOTHING TO CAPTURE"); return; }
     {   /* (16-bit step counts: they wrap) */
-        uint32_t cur = (now >> 8) & 0xFFFFu, pos = cur & 15u, span;
-        end = (uint16_t)(cur - pos + (first <= pos ? 16u : 0u));     /* a bar's start */
+        uint32_t cur = (now >> 8) & 0xFFFFu, bar = sig_steps((uint32_t)t->p[P_SDIV]), pos, span;
+        if (!bar || bar > NSTEP) bar = 16u;
+        pos = cur % bar;
+        end = (uint16_t)(cur - pos + (first <= pos ? bar : 0u));     /* a bar's start */
         span = (uint16_t)(end - (uint16_t)(cur - last));
         empty = seq_is_empty(t) && !notes_have_recording(t);
-        w = empty ? (span <= 16u ? 16u : span <= 32u ? 32u : 64u) : (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP);
+        w = empty ? (span <= bar ? bar : span <= 2u * bar && 2u * bar <= NSTEP ? 2u * bar : 4u * bar <= NSTEP ? 4u * bar : NSTEP / bar * bar) : (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP);
         start = (uint16_t)(end - w);
     }
     load_begin(t, UNDO_PAT);
@@ -1231,6 +1233,10 @@ static void edit_param(uint32_t slot, int32_t steps)
     }
     if (pg->scope == SC_GLOBAL && pg->id[slot] >= G_GTR && pg->id[slot] < G_GTR + GS_N) {   /* STRUM: the device's */
         settings_save();
+        return;
+    }
+    if (pg->scope == SC_GLOBAL && pg->id[slot] == G_SIG) {   /* TIME: the patterns take the new bar (meter.c) */
+        sig_set((uint32_t)v);
         return;
     }
     if (pg->id[slot] == G_ACCID) {                      /* NOTES: the device's, saved; every name redrawn */

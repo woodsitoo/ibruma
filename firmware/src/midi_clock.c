@@ -69,6 +69,7 @@ static void midi_clock_seek(void)
     seq_start();
     beat_pos = units % MIDI_BEAT_UNITS;
     beat_n = (units / MIDI_BEAT_UNITS) & 3u;
+    bar_pos = units % sig_bar_units();
 }
 
 static __attribute__((noinline)) void midi_clock_transport(uint32_t status, uint32_t ms)

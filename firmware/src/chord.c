@@ -79,7 +79,7 @@ static uint32_t chord_dia_tones(const track_t *t, uint32_t mode, int32_t *root, 
 static uint32_t chord_tones(const track_t *t, uint32_t mode, int32_t *root, int32_t *iv)
 {
     uint32_t n = 0, i;
-    if ((mode == CH_KEYS || mode == CH_SCALE || mode == CH_BORROW) && !micro_active(t))
+    if ((mode == CH_KEYS || mode == CH_SCALE || mode == CH_BORROW || (mode < CH_AUTO && chord_sel)) && !micro_active(t))
         return chord_keys_tones(t, root, iv);
     if (micro_active(t)) {
         if (mode < CH_MAJ || mode >= CH_KEYS) {      /* KEYS on a microtonal scale: its triads */

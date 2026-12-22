@@ -27,7 +27,6 @@ int main(void)
     uint32_t k, key, left;
     ui_power_on(); blocks(1);
     for (k = 0; k < 3u; k++) { trk[k].p[P_CHRD] = CH_SCALE; trk[k].p[P_SCALE] = 1; trk[k].p[P_CHOLD] = 1; }
-    gtr_set[GS_ON] = 1;
     bad += check("before: a key plays a chord", tap_n(0, 7, &left) >= 3u);
     template_save();
     ui_power_on(); gtr_set[GS_ON] = 1;               /* power-on, as main.c: the settings' STRUM, the template */

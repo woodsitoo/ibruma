@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Kerem Kilic (Ellic Studio) */
-/* Adapted from Felucca's metronome (1.1). Quarter notes in 4/4, with an
+/* Adapted from Felucca's metronome (1.1). The time signature's beats (meter.c), with an
  * accented downbeat. A decaying sine at 1760/1320 Hz sounds only at the DAC,
  * after effects and USB capture, at its own level (CLICK LEVEL 0..100 %, apart from MASTER and the mixer).
  * Preferences are device settings; seq.c requests the regular and count-in beats. */

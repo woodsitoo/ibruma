@@ -712,23 +712,24 @@ static void hz_tempo_draw(int32_t h)
     w = mol_big(6, 92, w, b, hz_c());
     if (w < 196) hz_text(232, 86, TY_LB, "bpm", T_TEXT, 1);
     mol_bar(24, 116, 216, 116, 80, mol_gy());
-    for (i = 0; i < 4; i++) {
-        if (i == hz_beat) hz_tgt(24 + i * 64, 116, 13, hz_c(), hz_c());
-        else hz_dot(24 + i * 64, 116, 8, T_TEXT);
+    w = (int32_t)sig_beats();                           /* the bar's beats */
+    for (i = 0; i < w; i++) {
+        int32_t x = 24 + i * 192 / (w - 1);
+        if (i == hz_beat) hz_tgt(x, 116, w > 7 ? 9 : 13, hz_c(), hz_c());
+        else hz_dot(x, 116, w > 7 ? 5 : 8, T_TEXT);
     }
-    for (i = 1; i < 3; i++)
+    for (i = 1; i < 4; i++)
         if (lcap[i].on) {
-            int32_t x = i == 1 ? 8 : 124;
-            cv_text(x, ty_y(154, TY_LB), TY_LB, lcap[i].label, T_MID);
-            hz_val((uint32_t)i, x + 106, 154, TY_TX, hz_hot() == (uint32_t)i ? hz_ct() : T_TEXT, 60);
+            int32_t x = 8 + (i - 1) * 78;
+            cv_text(x, ty_y(140, TY_LB), TY_LB, lcap[i].label, T_MID);
+            hz_val((uint32_t)i, x + 70, 162, TY_TX, hz_hot() == (uint32_t)i ? hz_ct() : T_TEXT, 60);
         }
 }
 static void hz_tempo(uint32_t sig)
 {
     static uint32_t drawn;
-    uint32_t b = seq_beat_samples();
-    hz_beat = song.playing && b ? (int32_t)(TSEL->seq_idx / 4u % 4u) : 0;
-    sig += (uint32_t)(hz_beat + 1) * 7919u;
+    hz_beat = song.playing ? (int32_t)sig_beat() : 0;
+    sig += (uint32_t)(hz_beat + 1) * 7919u + (uint32_t)song_sig * 104729u;
     if (!ui.force && sig == drawn) return;
     drawn = sig;
     hz_paint(32, 176, hz_tempo_draw);
