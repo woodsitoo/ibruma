@@ -923,8 +923,11 @@ static void midi_chord_tone(mchord_t *m)
 
 /* Return the next string boundary, bounded by this clock advance. Splitting the
  * sequencer here gives the recorder the actual onset, even in batched clocks. */
+static uint32_t gt_next(uint32_t limit);             /* guitar.c (SCL > STRUM) */
+static void gt_tick(uint32_t n);
 static uint32_t chord_strum_next(uint32_t limit)
 {
+    limit = gt_next(limit);
     for (uint32_t k = 0; kb_strum_pending && k < 27u; k++) if (kb_strum_pending & (1u << k)) {
         uint32_t due = chord_strum_due(&kb_strum[k], kb_chn[k], 0);
         if (due < limit) limit = due;
@@ -938,6 +941,7 @@ static uint32_t chord_strum_next(uint32_t limit)
 
 static void chord_strum_tick(uint32_t n)
 {
+    gt_tick(n);
     for (uint32_t k = 0; kb_strum_pending && k < 27u; k++) if (kb_strum_pending & (1u << k)) {
         chord_strum_t *s = &kb_strum[k];
         chord_strum_due(s, kb_chn[k], n);
@@ -951,6 +955,8 @@ static void chord_strum_tick(uint32_t n)
         if (m->n == m->strum.total) midi_strum_pending &= ~(1u << k);
     }
 }
+
+#include "guitar.c"                                 /* BRÜMA: SCL > STRUM, the keys as a guitar */
 
 #ifdef FM1_INPUT_LAT
 /* the press latency stats (hal/fm1_input.h fm1_in_stat, console `inp`): from the first scan that saw
@@ -997,6 +1003,12 @@ static void keyboard_block(void)
                 kb_layer |= 1u << k;
                 continue;
             }
+            if (!song.grid && k < CSEL_N + 18u && gt_on(&trk[kb_trk[k]])) {   /* STRUM: the guitar's (guitar.c) */
+                kb_note[k] = KB_SILENT;
+                kb_gtr |= 1u << k;
+                gtr_key(k, 1);
+                continue;
+            }
             if (!song.grid && k < CSEL_N && chord_keys_on(&trk[kb_trk[k]])) {   /* CHRD KEYS: F3..B3 choose */
                 kb_note[k] = KB_SILENT;           /* the chord (chord_keys.c) */
                 chord_keys_down(k);
@@ -1025,6 +1037,11 @@ static void keyboard_block(void)
             }
             if ((kb_layer >> k) & 1u) {
                 kb_layer &= ~(1u << k);
+                continue;
+            }
+            if ((kb_gtr >> k) & 1u) {             /* the guitar's key let go */
+                kb_gtr &= ~(1u << k);
+                gtr_key(k, 0);
                 continue;
             }
             if ((kb_csel >> k) & 1u) {            /* a chord key let go (CHRD KEYS) */

@@ -196,9 +196,9 @@ static uint32_t chord_scale2_tones(const track_t *t, int32_t *root, int32_t *iv)
 
 /* the tones of the chord the held keys choose on *root (semitones above it, ascending, iv[0] = 0) -> their
  * number (1..CHORD_MAX); with no type held *root may move down onto the scale (DIA3) */
-static uint32_t chord_keys_tones(const track_t *t, int32_t *root, int32_t *iv)
+static uint32_t chord_keys_tones_m(const track_t *t, uint32_t mode, int32_t *root, int32_t *iv)
 {
-    uint32_t s = chord_sel, n = 0, i, j, sc = t->p[P_CHRD] == CH_SCALE;
+    uint32_t s = chord_sel, n = 0, i, j, sc = mode == CH_SCALE;
     uint32_t dim = (s >> CSEL_DIM) & 1u, mi = (s >> CSEL_MIN) & 1u, ma = (s >> CSEL_MAJ) & 1u;
     int32_t tone[8], third = -1, fifth = -1, d[CHORD_MAX + 1u];
     int32_t q = *root, r;
@@ -217,7 +217,7 @@ static uint32_t chord_keys_tones(const track_t *t, int32_t *root, int32_t *iv)
         (sc && ((third >= 0 && !chord_in_scale(t, r, third)) || (fifth >= 0 && !chord_in_scale(t, r, fifth))))) {
         third = m > 1u ? d[1] : -1;                              /* no type, or not in the scale: the triad */
         fifth = m > 2u ? d[2] : -1;
-        if (t->p[P_CHRD] == CH_BORROW && !chord_in_scale(t, *root, 0))
+        if (mode == CH_BORROW && !chord_in_scale(t, *root, 0))
             chord_borrow(t, *root, &third, &fifth);              /* SCALE+ outside the scale: borrowed, in place */
         else
             *root = r = q;
@@ -251,4 +251,9 @@ static uint32_t chord_keys_tones(const track_t *t, int32_t *root, int32_t *iv)
     for (i = 0, j = 0; i < n; i++)
         if (!j || tone[i] != iv[j - 1u]) iv[j++] = tone[i];
     return j;
+}
+/* (mode: KEYS, SCALE or SCALE+; the guitar's (guitar.c) is the track's, KEYS otherwise) */
+static uint32_t chord_keys_tones(const track_t *t, int32_t *root, int32_t *iv)
+{
+    return chord_keys_tones_m(t, (uint32_t)t->p[P_CHRD], root, iv);
 }

@@ -77,6 +77,33 @@ static const char *const N_ROUTE[] = {"CH1-4", "SEL", "CH5-8", "CH9-12", "CH13-1
 enum { ACC_AUTO, ACC_SHARP, ACC_FLAT, ACC_N };
 static const char *const N_ACC[ACC_N] = {"AUTO", "#", "b"};
 static int16_t note_accid;
+/* SCL > STRUM (BRÜMA, guitar.c): the keyboard as a guitar. Device settings (settings_persist.c, ext.lights' bits
+ * 10..31), all 0 by default: ON, the tuning, the capo, the shape, the pattern, the hand's speed, the stroke, the damping */
+enum { GS_ON, GS_TUNE, GS_CAPO, GS_SHAPE, GS_PAT, GS_SPEED, GS_STROKE, GS_DAMP, GS_N };
+static const char *const N_GTUNE[] = {"STD", "DROP D", "DADGAD", "OPEN G", "OPEN D", "OPEN E", "-1/2"};
+static const char *const N_GSHAPE[] = {"OPEN", "BARRE", "POWER", "TOP 4", "JAZZ"};
+static const char *const N_GPAT[] = {"OFF", "1/4", "8THS", "POP", "FOLK", "ROCK", "FUNK", "REGGAE", "BALLAD", "TRAVIS",
+                                     "ARPEG"};
+static const char *const N_GSPEED[] = {"HUMAN", "TIGHT", "FAST", "MED", "SLOW", "LAZY", "HARP"};
+static const char *const N_GDAMP[] = {"LIFT", "RING", "PALM"};
+static int16_t gtr_set[GS_N];
+static const uint8_t GS_BITS[GS_N] = {1, 3, 4, 3, 4, 3, 2, 2};   /* (22 bits) */
+static const uint8_t GS_MAX[GS_N] = {1, 6, 9, 4, 10, 6, 2, 2};
+static uint32_t gtr_pack(void)
+{
+    uint32_t w = 0, at = 0, i;
+    for (i = 0; i < GS_N; i++) { w |= (uint32_t)clamp(gtr_set[i], 0, GS_MAX[i]) << at; at += GS_BITS[i]; }
+    return w;
+}
+static void gtr_unpack(uint32_t w)
+{
+    uint32_t at = 0, i, v;
+    for (i = 0; i < GS_N; i++) {
+        v = (w >> at) & ((1u << GS_BITS[i]) - 1u);
+        gtr_set[i] = (int16_t)(v <= GS_MAX[i] ? v : 0u);
+        at += GS_BITS[i];
+    }
+}
 static const char *const N_NOTE_SH[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
 static const char *const N_NOTE_FL[] = {"C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"};
 static int note_flats(void);                            /* (below the tracks: TSEL's key) */
@@ -616,6 +643,7 @@ typedef struct {
     {t " L5-8", FAM_EDIT, SC_CZ1, GR_NONE, {LCZ_EBASE(l, e) + 12, LCZ_EBASE(l, e) + 13, LCZ_EBASE(l, e) + 14, LCZ_EBASE(l, e) + 15}}, \
     {t " POINT", FAM_EDIT, SC_CZ1, GR_NONE, {LCZ_EBASE(l, e) + 16, LCZ_EBASE(l, e) + 17, 0xFF, 0xFF}}
 
+#define G_GTR 0xF5u                                     /* SCL > STRUM: 0xF5..0xFC, gtr_set (the device's) */
 #define G_ACCID 0xFDu                                   /* SCL > NOTES: sharps or flats (note_accid, the device's) */
 #define G_PROJECT_RECQ 0xFEu                            /* shared recording QNT, mirrored in track slots for storage/protocol compatibility */
 static const page_t PAGES[] = {
@@ -640,6 +668,9 @@ static const page_t PAGES[] = {
     {"SCL", FAM_SCL, SC_TRACK, GR_SCALE, {P_ROOT, 0xFF, P_QUANT, P_TRANS}}, /* K2: scale favorite */
     {"CHORD", FAM_SCL, SC_TRACK, GR_CHORD, {P_CHRD, P_VOIC, P_STRUM, P_STROKE}},   /* SCL again: the chord keys (chord.c) */
     {"CHORD 2", FAM_SCL, SC_TRACK, GR_CHORD, {P_CHOLD, 0xFF, 0xFF, 0xFF}},   /* BRÜMA: HOLD (seq.c kb_held) */
+    {"STRUM", FAM_SCL, SC_GLOBAL, GR_CHORD, {G_GTR + GS_ON, G_GTR + GS_TUNE, G_GTR + GS_CAPO, G_GTR + GS_SHAPE}},
+    {"STRUM 2", FAM_SCL, SC_GLOBAL, GR_CHORD, {G_GTR + GS_PAT, G_GTR + GS_SPEED, G_GTR + GS_STROKE, G_GTR + GS_DAMP}},
+                                                                     /* BRÜMA: the guitar (guitar.c), one list */
     {"MPC", FAM_SCL, SC_TRACK, GR_NONE, {P_MPCDEG, 0xFF, 0xFF, 0xFF}},   /* the degree of each bank's pad 02: a row of SCL's list
                                                                           * (QNT MPC only), not a page of its own */
     {"LIST", FAM_SCL, SC_TRACK, GR_GUIDE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* BRÜMA: the icons, the scale's chords, jazz and R&B
@@ -879,6 +910,13 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
     if (pg->scope == SC_STEP || pg->scope == SC_TRK) {
         *valp = 0;
         return 0;
+    }
+    if (id >= G_GTR && id < G_GTR + GS_N) {          /* STRUM: the device's (settings) */
+        static const param_desc_t gtr[GS_N] = {PE("STRUM", N_ONOFF, 0), PE("TUNE", N_GTUNE, 0), PD("CAPO", F_INT, 0, 9, 0),
+            PE("SHAPE", N_GSHAPE, 0), PE("PATRN", N_GPAT, 0), PE("SPEED", N_GSPEED, 0), PE("STROKE", N_STROKE, 0),
+            PE("DAMP", N_GDAMP, 0)};
+        *valp = &gtr_set[id - G_GTR];
+        return &gtr[id - G_GTR];
     }
     if (id == G_ACCID) {                             /* NOTES: the device's (settings) */
         static const param_desc_t accid = PE("NOTES", N_ACC, 0);

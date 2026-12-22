@@ -397,6 +397,7 @@ static void graph_scale(const track_t *t, uint16_t c)
  * root's ACCENT, the others RAISE. OFF or a kit: what to do instead */
 static void panel_note(const char *a, const char *b, const char *c);
 #include "bruma_view.c"                               /* BRÜMA: CHRD KEYS / SCALE's living view */
+#include "guitar_view.c"                              /* BRÜMA: SCL > STRUM's neck */
 static void graph_chord(const track_t *t, uint16_t c)
 {
     static const uint8_t BLACK[12] = {0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0};
@@ -406,6 +407,10 @@ static void graph_chord(const track_t *t, uint16_t c)
     uint16_t mask;
     char b[12];
     const char *cap = "LAST";
+    if (gt_on(t) || cur_page()->id[0] == G_GTR) {      /* STRUM: the guitar's neck */
+        graph_gtr(t);
+        return;
+    }
     if (chord_keys_on(t)) {                             /* KEYS / SCALE: BRÜMA's creature, no words */
         graph_bruma(t);
         return;
@@ -783,6 +788,7 @@ static uint32_t graph_sig(int play)
         if (play) h ^= (uint32_t)(notes_play_x(t) + 1) * 31u;
     }
     if (pg->graph == GR_CHORD) {                     /* the last chord played */
+        if (gt_on(t) || pg->id[0] == G_GTR) h ^= ui.frame / 2u + gt.gen * 2654435761u + (uint32_t)gtr_pack() * 40503u;
         if (chord_keys_on(t)) h ^= ui.frame / 2u;     /* (BRÜMA's view lives: every other frame) */
         h = (h ^ (chord_last[song.sel].root + 131u * chord_last[song.sel].mask)) * 16777619u;
         for (i = 0; i < CHORD_MAX; i++)

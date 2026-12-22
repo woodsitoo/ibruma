@@ -211,14 +211,10 @@ static uint32_t chord_make(const track_t *t, uint32_t root, uint8_t *out, int32_
 }
 
 /* chord_make for a note played now: a chord is kept in chord_last (the CHORD page shows it) */
-static uint32_t chord_build(track_t *t, uint32_t root, uint8_t *out)
+static void chord_remember(uint32_t k, int32_t r, uint16_t mask, const uint8_t *out, uint32_t m)
 {
-    int32_t r;
-    uint16_t mask;
-    uint32_t m = chord_make(t, root, out, &r, &mask), i, k = trk_index(t);
-    if (t->p[P_CHRD] == CH_AUTO && !micro_scale(t) && !chord_kit(t) && trk_vmode(t) == V_POLY)
-        chord_auto_remember(t, r, mask, out, m);
-    if (m > 1u || t->p[P_CHRD] == CH_MELODY) {
+    uint32_t i;
+    {
         if (chord_last[k].n && (chord_last[k].root % 12u != (uint32_t)clamp(r, 0, 127) % 12u || chord_last[k].mask != mask)) {
             chord_prev[k].root = chord_last[k].root;     /* a new chord: the last one becomes the one before */
             chord_prev[k].mask = chord_last[k].mask;
@@ -235,6 +231,16 @@ static uint32_t chord_build(track_t *t, uint32_t root, uint8_t *out)
             chord_last[k].note[i] = i < m ? out[i] : 0u;
         chord_last[k].gen++;
     }
+}
+static uint32_t chord_build(track_t *t, uint32_t root, uint8_t *out)
+{
+    int32_t r;
+    uint16_t mask;
+    uint32_t m = chord_make(t, root, out, &r, &mask), k = trk_index(t);
+    if (t->p[P_CHRD] == CH_AUTO && !micro_scale(t) && !chord_kit(t) && trk_vmode(t) == V_POLY)
+        chord_auto_remember(t, r, mask, out, m);
+    if (m > 1u || t->p[P_CHRD] == CH_MELODY)
+        chord_remember(k, r, mask, out, m);
     return m;
 }
 

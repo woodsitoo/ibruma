@@ -413,10 +413,32 @@ static int pattern_key_dialog(uint32_t notes)
  * a key or MIDI), dim when it plays something (a kit's or the slices' own map: every key; QNT OFF: the notes in the
  * scale; the layouts: the keys not silent), else dark */
 enum { KL_OFF, KL_DIM, KL_ON };
+/* STRUM (guitar.c): the types lit held; the roots: the chord's and the suggested next bright, the scale's dim; the
+ * strings: sounding bright, in the shape dim, muted dark */
+static uint32_t gt_led(const track_t *t, uint32_t k)
+{
+    uint32_t pc;
+    int32_t nx;
+    if ((fm1_in.notes >> k) & 1u) return KL_ON;
+    if (k < CSEL_N) return KL_DIM;
+    if (k < CSEL_N + 12u) {
+        if (gt.rkey == k + 1u && gt.has) return KL_ON;
+        pc = (uint32_t)(53 + (int32_t)k + t->p[P_TRANS] + 1200) % 12u;
+        nx = chord_next_pc(t);
+        if (nx >= 0 && (uint32_t)nx == pc) return KL_ON;
+        return (scale_mask(t) >> ((pc + 120u - (uint32_t)t->p[P_ROOT]) % 12u)) & 1u ? KL_DIM : KL_OFF;
+    }
+    if (k < CSEL_N + 18u) {
+        uint32_t s = k - CSEL_N - 12u;
+        return gt.snd[s] ? KL_ON : gt.fret[s] >= 0 ? KL_DIM : KL_OFF;
+    }
+    return KL_OFF;
+}
 static uint32_t play_key_led(const track_t *t, uint32_t k)
 {
     const engine_t *e = ENGINES[eng_idx(t->eng_req)];
     uint32_t n, ti = trk_index(t);
+    if (!song.grid && gt_on(t)) return gt_led(t, k);
     if (k < CSEL_N && chord_keys_on(t)) {               /* the chord keys: lit held; SCALE: dark when the scale */
         uint32_t i, root = chord_last[ti].n ? chord_last[ti].root : (uint32_t)(60 + t->p[P_ROOT]);   /* refuses them */
         if ((fm1_in.notes >> k) & 1u) return KL_ON;
@@ -1204,6 +1226,10 @@ static void edit_param(uint32_t slot, int32_t steps)
     }
     if (pg->scope == SC_GLOBAL && (pg->id[slot] == G_A4 || pg->id[slot] == G_BUDGET ||
                                    (pg->id[slot] >= G_WP5 && pg->id[slot] <= G_SAFETY))) {
+        settings_save();
+        return;
+    }
+    if (pg->scope == SC_GLOBAL && pg->id[slot] >= G_GTR && pg->id[slot] < G_GTR + GS_N) {   /* STRUM: the device's */
         settings_save();
         return;
     }

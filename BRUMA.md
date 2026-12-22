@@ -32,6 +32,18 @@ What BRÜMA adds (SCL > CHORD, CHRD):
   the DAC); the played kits by physical modelling (membrane modes with pitch glide, beater click, snare wires,
   metal and noise cymbals) and a per-kit room of early reflections: FAIRFAX (60s kit, big live room), INDIE (dark,
   mid room), DEAD (damped, dry), CORVAIRE (vintage, long toms), GARAGE (cheap kit, small hard room).
+- **SCL > STRUM** (`guitar.c`, its neck `guitar_view.c`; a device setting, `gtr_set`): the keys as a guitar, on any
+  track that is not a kit. F3..B3 choose the chord's type (as CHRD KEYS, or the track's SCALE keys), C4..B4 its root
+  (pressed: fretted and struck, or the pattern starts), C5..F5 the six strings alone (low E to high E). The chord is
+  fretted as a hand would on a real neck: the tuning and the capo, the bass on the root, four frets and four
+  fingers (or a barre), open strings in the first position (C x32010, G7 320001, Cmaj7 x32000, F 133211); each
+  string one voice; a new chord stops only the strings whose fret moved; a type changed under a held root sounds
+  as a hammer-on. A downstroke sweeps up from the bass, an upstroke down over the top strings. STRUM: ON, TUNE (STD
+  DROP D DADGAD OPEN G OPEN D OPEN E -1/2), CAPO 0..9, SHAPE (OPEN BARRE POWER TOP 4 JAZZ); STRUM 2: PATRN (OFF 1/4
+  8THS POP FOLK ROCK FUNK REGGAE BALLAD TRAVIS ARPEG: a right hand on the clock's 16ths, going on across chord
+  changes), SPEED (HUMAN: every stroke its own; TIGHT .. HARP), STROKE (DOWN UP ALT), DAMP (LIFT RING PALM). HOLD
+  (CHORD 2) keeps the chord fretted and the pattern going. Each string goes out over MIDI. One list (SCL), the
+  neck under it, and on the CHORD page while STRUM is on.
 - **CHORD 2 > HOLD** (SCL until CHORD 2; `P_CHOLD`, the old slot 45): as on MiniLab 3, the notes last played
   together keep sounding once let go, until new notes replace them (no stacking) or HOLD goes off. A held chord keeps
   the colour its chord keys gave it, whichever is let go first; the arp goes on over it; drum tracks ignore it. Saved

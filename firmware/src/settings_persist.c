@@ -88,6 +88,7 @@ static int settings_import(persist_t *p, int n)
         uint32_t l = p->ext.lights & 0xFFu, a = (p->ext.lights >> 8) & 3u;
         settings_lights = (uint8_t)(l && l <= LIGHTS_N ? l - 1u : LIGHTS_MID);
         note_accid = (int16_t)(a < ACC_N ? a : ACC_AUTO);
+        gtr_unpack(p->ext.lights >> 10);                /* (BRÜMA: bits 10..31 SCL > STRUM) */
     }
     {
         uint32_t hz = p->ext.spare[1] & 0xFFFFu;
@@ -195,7 +196,7 @@ static void settings_export(persist_t *p)
     p->ext.usb_off=(p->ext.usb_off&3u)|(settings_budget!=VOICE_BUDGET_DEFAULT?WORK_BUDGET_TAG|((uint32_t)settings_budget<<8):0u);
     p->ext.boot = settings_boot;
     p->ext.drumch = settings_drumch == 10u ? 0u : !settings_drumch ? 17u : settings_drumch;
-    p->ext.lights = (settings_lights == LIGHTS_MID ? 0u : settings_lights + 1u) | (uint32_t)(note_accid % ACC_N) << 8;
+    p->ext.lights = (settings_lights == LIGHTS_MID ? 0u : settings_lights + 1u) | (uint32_t)(note_accid % ACC_N) << 8 | gtr_pack() << 10;
     p->ext.spare[1] = tuning_a4 == A4_DEFAULT ? 0u : A4_TAG | (uint32_t)tuning_a4;
     memcpy(p->ext.glo, settings_glo, sizeof settings_glo);
     {
