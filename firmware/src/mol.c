@@ -538,28 +538,12 @@ static void mol_piano(const track_t *t, const uint8_t *note, uint32_t n, uint32_
         mol_disc16(q[0], q[1], rr * 8, hub);
     }
 }
-/* the chord: its name, its icon, its keys on the piano, the chords it leads to; nothing played yet, or asleep: the
- * asterisk with its face */
-static void mol_chord(const track_t *t, int32_t h, uint16_t bg)
+/* the chords a chord on root leads to, along the foot: the strongest first, in the track's colour */
+static void mol_next(const track_t *t, uint32_t root)
 {
-    uint32_t k = trk_index(t), i, j, count, nx, m = chord_last[k].mask | 1u;
     int32_t d;
-    char b[16];
-    if (!chord_last[k].n || mol_face.f == FC_SLEEP || h < 200) {
-        mol_asterisk(120, h < 200 ? 68 : 108, h < 200 ? 50 : 84, mol_col(0), bg, &mol_face);
-        return;
-    }
-    mol_piano(t, chord_last[k].note, chord_last[k].n, chord_last[k].root % 12u);
-    chord_name(b, chord_last[k].root, chord_last[k].mask);
-    mol_chord_low(b);
-    {
-        const aafont_t *f = text_w(TY_HR, b) <= 186 && text_has(TY_HR, b) ? TY_HR : TY_VL;
-        cv_over = 1;
-        cv_text_on(8, f == TY_HR ? -7 : 0, f, b, T_TEXT, T_BG);
-        cv_over = 0;
-    }
-    mol_icon(bv_kind(m), 217, 22, 32, mol_col(0), bg);  /* what it feels like */
-    d = bv_degree(t, chord_last[k].root, &count);     /* where it wants to go: the strongest first */
+    uint32_t i, j, count, nx;
+    d = bv_degree(t, root, &count);     /* where it wants to go: the strongest first */
     nx = bv_next(d, count);
     if (nx) {
         uint32_t ord[3], o = 0, fst = count == 7u && d >= 0 ? BV_FIRST[d] : 99u;
@@ -586,6 +570,28 @@ static void mol_chord(const track_t *t, int32_t h, uint16_t bg)
         }
     }
 }
+/* the chord: its name, its icon, its keys on the piano, the chords it leads to; nothing played yet, or asleep: the
+ * asterisk with its face */
+static void mol_chord(const track_t *t, int32_t h, uint16_t bg)
+{
+    uint32_t k = trk_index(t), m = chord_last[k].mask | 1u;
+    char b[16];
+    if (!chord_last[k].n || mol_face.f == FC_SLEEP || h < 200) {
+        mol_asterisk(120, h < 200 ? 68 : 108, h < 200 ? 50 : 84, mol_col(0), bg, &mol_face);
+        return;
+    }
+    mol_piano(t, chord_last[k].note, chord_last[k].n, chord_last[k].root % 12u);
+    chord_name(b, chord_last[k].root, chord_last[k].mask);
+    mol_chord_low(b);
+    {
+        const aafont_t *f = text_w(TY_HR, b) <= 186 && text_has(TY_HR, b) ? TY_HR : TY_VL;
+        cv_over = 1;
+        cv_text_on(8, f == TY_HR ? -7 : 0, f, b, T_TEXT, T_BG);
+        cv_over = 0;
+    }
+    mol_icon(bv_kind(m), 217, 22, 32, mol_col(0), bg);  /* what it feels like */
+    mol_next(t, chord_last[k].root);
+}
 
 /* ----------------------------------------------------------- STRUM --- */
 static const char *mol_stroke(char c, uint32_t *big, uint32_t *col)    /* a pattern's step: its word, its weight, its disc */
@@ -605,7 +611,7 @@ static const char *mol_stroke(char c, uint32_t *big, uint32_t *col)    /* a patt
 }
 static void mol_guitar(void)                           /* 240 x 208 */
 {
-    static const uint8_t ZX[8] = {22, 34, 20, 28, 38, 22, 32, 20};
+    static const uint8_t ZX[8] = {16, 26, 14, 22, 30, 16, 26, 14};
     uint32_t s, i, base = 1, maxf = 0, minf = 99, len = gt_pat_len(), n, first;
     const char *p = gt_pat();
     uint16_t gy = mol_gy();
@@ -620,14 +626,14 @@ static void mol_guitar(void)                           /* 240 x 208 */
 #define NY(st, y) ((y) + (int32_t)(st) * 2)
     for (s = 0; s < GT_NS; s++) {                      /* the strings, low E left; one just plucked lights up */
         int hot = gt.snd[s] && fm1_ms - gt.pick_ms[s] < 220u;
-        mol_bar(NX(s, -4), -4, NX(s, 212), 212, (hot ? 24 : 0) + 88 - (int32_t)s * 12,
+        mol_bar(NX(s, -4), -4, NX(s, 172), 172, (hot ? 24 : 0) + 88 - (int32_t)s * 12,
                 gt.fret[s] < 0 ? ux_mix(T_BG, gy, 30) : hot ? mol_col(s) : gy);
     }
     for (i = 0; i < 5u; i++)
-        mol_bar(NX(0, fy + 40 * (int32_t)i) - 9, NY(0, fy + 40 * (int32_t)i) - 1, NX(5, fy + 40 * (int32_t)i) + 9,
-                NY(5, fy + 40 * (int32_t)i) + 1, i || base > 1u ? 40 : 96, gy);
+        mol_bar(NX(0, fy + 32 * (int32_t)i) - 9, NY(0, fy + 32 * (int32_t)i) - 1, NX(5, fy + 32 * (int32_t)i) + 9,
+                NY(5, fy + 32 * (int32_t)i) + 1, i || base > 1u ? 40 : 96, gy);
     for (s = 0; s < GT_NS; s++) {
-        int32_t y = gt.fret[s] > 0 ? fy - 20 + 40 * (gt.fret[s] - (int32_t)base + 1) : 24;
+        int32_t y = gt.fret[s] > 0 ? fy - 16 + 32 * (gt.fret[s] - (int32_t)base + 1) : 24;
         if (gt.fret[s] > 0)
             mol_tgt(NX(s, y), NY(s, y), 12, s);
         else if (gt.fret[s] < 0) {
@@ -642,41 +648,45 @@ static void mol_guitar(void)                           /* 240 x 208 */
         char b[8];
         fmt_int(b, (int32_t)base);
         str_cpy(b + str_len(b), "fr", 4);
-        cv_free_text(104, fy + 4, TY_LB, b, T_MID, T_BG, 30);
+        cv_free_text(106, fy + 6, TY_LB, b, T_MID, T_BG, 30);
     }
 #undef NX
 #undef NY
-    if (!p) {                                          /* no pattern: the chord, and the hand as it is set */
-        char b[12] = "strum";
-        if (gt.has) chord_name(b, gt.root, gt.mask), mol_chord_low(b);
-        mol_asterisk(56, 98, 50, mol_col(0), T_BG, &mol_face);
-        cv_free_text(8, 6, ty_fit(TY_VL, b, 118), b, T_TEXT, T_BG, 122);
-        static const char *const ST[3] = {"abajo", "arriba", "alterna"};
-        static const char *const SP[7] = {"humano", "justo", "veloz", "medio", "lento", "flojo", "arpa"};
-        cv_free_text(8, 156, TY_TX, ST[clamp(gtr_set[GS_STROKE], 0, 2)], T_TEXT, T_BG, 110);
-        cv_free_text(8, 180, TY_LB, SP[(uint32_t)gtr_set[GS_SPEED] % 7u], T_MID, T_BG, 110);
+    {   /* the chord fretted, or the last one: its name, its icon, where it leads */
+        char b[16] = "strum";
+        const aafont_t *f = TY_HR;
+        if (gt.mask) chord_name(b, gt.root, gt.mask), mol_chord_low(b);
+        if (text_w(f, b) > 118 || !text_has(f, b)) f = ty_fit(TY_VL, b, 124);
+        cv_over = 1;
+        cv_text_on(6, f == TY_HR ? -7 : 6, f, b, T_TEXT, T_BG);
+        cv_over = 0;
+        if (gt.mask) mol_next(TSEL, gt.root);
+    }
+    if (!p) {                                          /* no pattern: the asterisk, what the chord feels like */
+        mol_asterisk(gt.mask ? 46 : 58, 112, 42, mol_col(0), T_BG, &mol_face);
+        if (gt.mask) mol_icon(bv_kind(gt.mask | 1u), 106, 70, 26, mol_col(0), T_BG);
         return;
     }
     /* the chain: an eighth a link, the bar the hand is in */
+#define ZY(k) (55 + (int32_t)(k) * (n == 6u ? 21 : 15))
     n = len % 16u ? 6u : 8u;
     first = gt.run ? gt.step / (2u * n) * (2u * n) : 0u;
     for (i = 0; i + 1u < n; i++)
-        mol_bar(ZX[i], 19 + (int32_t)i * (n == 6u ? 34 : 24), ZX[i + 1u], 19 + (int32_t)(i + 1u) * (n == 6u ? 34 : 24), 96, gy);
+        mol_bar(ZX[i], ZY(i), ZX[i + 1u], ZY(i + 1u), 64, gy);
     for (i = 0; i < n; i++) {
         uint32_t big, col, at = first + 2u * i, now = gt.run && gt.step / 2u == at / 2u;
         char c = p[at % len] != '.' ? p[at % len] : p[(at + 1u) % len];
         const char *w = c == '.' ? 0 : mol_stroke(c, &big, &col);
-        int32_t x = ZX[i], y = 19 + (int32_t)i * (n == 6u ? 34 : 24), r;
+        int32_t x = ZX[i], y = ZY(i), r;
         if (!w) {                                      /* a rest: an empty link */
-            mol_disc(x, y, now ? 8 : 6, now ? mol_col(0) : gy);
-            mol_disc(x, y, 3, T_BG);
+            mol_disc(x, y, now ? 7 : 4, now ? mol_col(0) : gy);
+            mol_disc(x, y, 2, T_BG);
             continue;
         }
-        r = big ? (n == 6u ? 15 : 12) : (n == 6u ? 10 : 8);
-        if (now) mol_disc(x, y, r + 4, T_TEXT);
+        r = big ? (n == 6u ? 9 : 7) : (n == 6u ? 7 : 5);
+        if (now) mol_disc(x, y, r + 3, T_TEXT);
         mol_tgt(x, y, r, col);
-        cv_free_text(x + r + 6, ty_y(y, big ? TY_TX : TY_LB), big ? TY_TX : TY_LB, w, now || big ? T_TEXT : T_MID, T_BG,
-                     128 - x - r - 6);
+cv_free_text(x + r + 6, ty_y(y, TY_LB), TY_LB, w, now ? mol_col(0) : big ? T_TEXT : T_MID, T_BG, 118 - x - r - 6);
     }
 }
 static uint32_t mol_guitar_sig(void)

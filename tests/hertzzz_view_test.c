@@ -113,6 +113,7 @@ int main(int argc, char **argv)
         chord_last[0].n = 0; mol_life.quiet = fm1_ms; draws(2); shot("face-rest"); chord_last[0].n = 3;
     }
     /* STRUM */
+    uint32_t on2 = 1;
     t->p[P_CHRD] = CH_OFF;
     for (i = 0; i < NPAGES && !str_eq(PAGES[i].title, "PLAY"); i++) {}
     ui.home = 0; ui.page = (uint8_t)i; gtr_set[GS_ON] = 0; ui.force = 1; draws(2); shot("strum-off");
@@ -129,6 +130,19 @@ int main(int argc, char **argv)
     idle_s(9000); shot("strum-pattern");
     turn(EN_K2, 1); draws(2); shot("strum-list");
     bad += check("  a knob: its eight rows", !mol.full);
+    {   /* the chord's name and, along the foot, where it leads: with a pattern and without */
+        uint32_t q, h[3];
+        key_up(12); events_block(CTL);
+        for (q = 0; q < 3u; q++) {
+            uint32_t k2 = q == 1u ? 16u : 7u;                                  /* C, Am; C with no pattern */
+            gtr_set[GS_PAT] = q == 2u ? 0 : 2; key_down(k2); for (i = 0; i < 4u; i++) events_block(CTL);
+            draws(4); h[q] = 0; for (i = 34u * 240u; i < 74u * 240u; i++) if (i % 240u < 120u) h[q] = h[q] * 33u + (host_screen[i] != swap16(T_BG));
+            on2 &= mol.full && count_of(mol_col(0), 20, 208, 60, 238) > 300u;
+            key_up(k2); events_block(CTL);
+        }
+        bad += check("  the chord's name over the pattern, its next chords under it", on2 && h[0] != h[1] && h[0] == h[2]);
+        key_down(12);
+    }
     key_up(12); gtr_set[GS_ON] = 0; t->p[P_CHRD] = CH_SCALE; events_block(CTL);
     key_down(7); events_block(CTL); key_up(7); events_block(CTL);
     for (p = 0; p < 17u; p++) {

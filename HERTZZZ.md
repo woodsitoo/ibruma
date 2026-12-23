@@ -85,7 +85,7 @@ What hertzzz adds (SCL > PLAY, CHORD):
   DROP D DADGAD OPEN G OPEN D OPEN E -1/2), CAPO 0..9, SHAPE (OPEN BARRE POWER TOP 4 JAZZ); STRUM 2: PATRN (OFF 1/4
   8THS POP FOLK ROCK FUNK REGGAE BALLAD TRAVIS ARPEG, and LOTO / LOTO 2 in 6/8: a right hand on the clock's 16ths, going on across
   chord changes; the transport running, a 4/4 one keeps the bar's place), SPEED (HUMAN: every stroke its own; TIGHT .. HARP), STROKE (DOWN UP ALT), DAMP (LIFT RING PALM). HOLD
-  (CHORD 2) keeps the chord fretted and the pattern going. Each string goes out over MIDI. One list (SCL), the
+  (CHORD 2) keeps the chord fretted and the pattern going. The view: the neck, the chord's name large, the pattern's strokes, the chords it leads to along the foot (the last chord stays shown once let go). Each string goes out over MIDI. One list (SCL), the
   neck under it, and on the CHORD page while STRUM is on.
 - **CHORD 2 > HOLD** (SCL until CHORD 2; `P_CHOLD`, the old slot 45): as on MiniLab 3, the notes last played
   together keep sounding once let go, until new notes replace them (no stacking) or HOLD goes off. A held chord keeps
