@@ -40,6 +40,20 @@ int main(void)
     turn(EN_K1, -1); events_block(CTL); ok = t->p[P_CHRD] == CH_SCALE && !gtr_set[GS_ON];
     turn(EN_K1, -1); events_block(CTL);
     bad += check("  and back: CHORD, NOTES", ok && !t->p[P_CHRD] && !gtr_set[GS_ON]);
+    {   /* NOTES names what the keys make, keeps it once let go; no scale: a chord leads on in its own key */
+        static const struct { uint32_t keys; const char *name; } N[] = {{1u << 7 | 1u << 11 | 1u << 14, "c"}, {1u << 4 | 1u << 7 | 1u << 11 | 1u << 14, "am7"},
+            {1u << 11 | 1u << 14 | 1u << 19, "c/e"}, {1u << 9, "d"}, {1u << 7 | 1u << 9, "c d"}};
+        uint32_t k;
+        t->p[P_AMODE] = 0; events_block(CTL);
+        for (i = 0, ok = 1; i < NELEM(N); i++) {
+            for (k = 0; k < 27u; k++) if ((N[i].keys >> k) & 1u) { key_down(k); events_block(CTL); frame(); }
+            ok &= mol.full && str_eq(mol_hand.name, N[i].name);
+            for (k = 0; k < 27u; k++) if ((N[i].keys >> k) & 1u) { key_up(k); events_block(CTL); frame(); }
+            ok &= str_eq(mol_hand.name, N[i].name);
+        }
+        bad += check("PLAY in NOTES: the chord the keys make, its name kept", ok);
+        bad += check("  a triad on each degree of C", mol_triad(0xAB5, 0) == 0x91u && mol_triad(0xAB5, 2) == 0x89u && mol_triad(0xAB5, 11) == 0x49u);
+    }
     go_home(); t->p[P_AMODE] = 0; hold(B_ARP); ok = t->p[P_AMODE] != 0; hold(B_ARP);
     bad += check("ARP held: on, off, wherever one is", ok && !t->p[P_AMODE] && ui.home);
     settings_click = CLICK_OFF; hold(B_PLAY); ok = settings_click == CLICK_ON; hold(B_PLAY);

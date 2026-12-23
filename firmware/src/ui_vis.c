@@ -13,6 +13,7 @@ static struct {
     uint32_t t0, next, touch, arp_ms, hit_ms[8];
     float t, b;                                         /* seconds since it came; beats */
     uint8_t on, kind, page, sel, arp, notes[5], n, step, seq;
+    uint16_t pcs;                                       /* the arp's held notes, as classes */
     uint32_t keys;
 } vis;
 #define VQ hz_c()
@@ -503,11 +504,21 @@ static void vchain(void)                                /* the notes at the left
     float f = varp_f();
     char b[4];
     cv_rect(0, 0, 66, 210, T_BG);
+    if (vis.pcs) {                                      /* the chord they make (mol.c) */
+        char nm[18];
+        uint32_t root;
+        const aafont_t *f = TY_HR;
+        mol_named(nm, vis.pcs, vis.notes[0] % 12u, &root);
+        if (text_w(f, nm) > 116 || !text_has(f, nm)) f = ty_fit(TY_VL, nm, 124);
+        cv_over = 1;
+        cv_text_on(6, f == TY_HR ? -7 : 6, f, nm, T_TEXT, T_BG);
+        cv_over = 0;
+    }
     vset(0, 1, 0, 0);
-    for (i = 0; i + 1u < n; i++) vL(i & 1u ? 22 : 30, 62 + (float)(n - 1u - i) * 45.0f, i & 1u ? 30 : 22, 62 + (float)(n - 2u - i) * 45.0f, 5, VW);
+    for (i = 0; i + 1u < n; i++) vL(i & 1u ? 22 : 30, 88 + (float)(n - 1u - i) * 33.0f, i & 1u ? 30 : 22, 88 + (float)(n - 2u - i) * 33.0f, 5, VW);
     for (i = 0; i < n; i++) {
         int on = i == at;
-        float x = i & 1u ? 22 : 30, y = 62 + (float)(n - 1u - i) * 45.0f;
+        float x = i & 1u ? 22 : 30, y = 88 + (float)(n - 1u - i) * 33.0f;
         vTg(x, y, on ? 18.0f + 3.0f * vdec(f) : 12.0f, i);
         vnote(b, vis.notes[i]);
         hz_text((int32_t)x + (on ? 23 : 17), (int32_t)y - H_HEAD, on ? TY_VL : TY_TX, b, on ? hz_ct() : T_TEXT, 0);
@@ -754,6 +765,7 @@ static void vis_state(void)                             /* what sounds, for the 
             if (j == m) vis.notes[m++] = v[i];
         }
         vis.n = (uint8_t)m;
+        for (i = 0, vis.pcs = 0; i < n; i++) vis.pcs |= (uint16_t)(1u << (v[i] % 12u));
     } else if (!vis.n) {
         static const uint8_t D[4] = {60, 64, 67, 71};
         memcpy(vis.notes, D, 4); vis.n = 4;
