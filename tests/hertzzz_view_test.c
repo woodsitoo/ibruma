@@ -113,12 +113,13 @@ int main(int argc, char **argv)
         chord_last[0].n = 0; mol_life.quiet = fm1_ms; draws(2); shot("face-rest"); chord_last[0].n = 3;
     }
     /* STRUM */
+    gtr_set[GS_COLOR] = GQ_TRIAD;
     uint32_t on2 = 1;
     t->p[P_CHRD] = CH_OFF;
     for (i = 0; i < NPAGES && !str_eq(PAGES[i].title, "PLAY"); i++) {}
     ui.home = 0; ui.page = (uint8_t)i; gtr_set[GS_ON] = 0; ui.force = 1; draws(2); shot("strum-off");
     idle_s(9000);
-    bad += check("STRUM off: its list stays", !mol.full);
+    bad += check("NOTES: left alone, its picture too", mol.full);
     gtr_set[GS_ON] = 1; gtr_set[GS_PAT] = 0; key_down(7); events_block(CTL); events_block(CTL);
     idle_s(9000); shot("strum-chord");
     bad += check("  on: the neck", mol.full);

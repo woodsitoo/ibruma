@@ -1232,6 +1232,17 @@ static void edit_param(uint32_t slot, int32_t steps)
         return;
     }
     if (pg->scope == SC_GLOBAL && pg->id[slot] >= G_GTR && pg->id[slot] < G_GTR + GS_N) {   /* STRUM: the device's */
+        static int16_t hand[5], was;                    /* an R&B pattern brings its hand; leaving them, the one before */
+        static const uint8_t H[5] = {GS_SHAPE, GS_SPEED, GS_STROKE, GS_DAMP, GS_COLOR};
+        if (pg->id[slot] == G_GTR + GS_PAT) {
+            uint32_t h;
+            for (h = 0; h < 5u; h++) {
+                if (v >= GT_SOUL && !was) hand[h] = gtr_set[H[h]];
+                if (v >= GT_SOUL) gtr_set[H[h]] = GT_HAND[v - GT_SOUL][h];
+                else if (was) gtr_set[H[h]] = hand[h];
+            }
+            was = v >= GT_SOUL;
+        }
         settings_save();
         return;
     }
@@ -1241,7 +1252,6 @@ static void edit_param(uint32_t slot, int32_t steps)
         fm1_irq_off();
         gtr_set[GS_ON] = v == 2;
         TSEL->p[P_CHRD] = v == 1 ? (last[song.sel % NTRK] ? last[song.sel % NTRK] : CH_SCALE) : 0;
-        if (v == 2 && !gt_was) TSEL->p[P_CHRD] = last[song.sel % NTRK] ? last[song.sel % NTRK] : CH_SCALE;   /* (STRUM in its scale: gt_one) */
         fm1_irq_on();
         return;
     }

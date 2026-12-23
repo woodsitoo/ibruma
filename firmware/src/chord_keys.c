@@ -268,7 +268,6 @@ static uint32_t chord_keys_tones_m(const track_t *t, uint32_t mode, int32_t *roo
         if (!j || tone[i] != iv[j - 1u]) iv[j++] = tone[i];
     return j;
 }
-/* (mode: KEYS, SCALE or SCALE+; the guitar's (guitar.c) is the track's, KEYS otherwise) */
 static uint32_t chord_keys_tones(const track_t *t, int32_t *root, int32_t *iv)
 {
     return chord_keys_tones_m(t, (uint32_t)t->p[P_CHRD], root, iv);

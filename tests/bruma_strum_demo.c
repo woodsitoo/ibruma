@@ -59,7 +59,7 @@ int main(int argc, char **argv)
     song.sel = 0; T = &trk[0];
     for (pi = 0; pi < ENGINES[8]->npresets && !str_eq(ENGINES[8]->presets[pi].name, want); pi++) {}
     if (pi < ENGINES[8]->npresets) host_preset(T, 8u, pi);
-    T->p[P_SCALE] = 1; T->p[P_ROOT] = 0; T->p[P_CHRD] = CH_OFF; T->p[P_AMODE] = 0;
+    gtr_set[GS_COLOR] = GQ_TRIAD; T->p[P_SCALE] = 1; T->p[P_ROOT] = 0; T->p[P_CHRD] = CH_OFF; T->p[P_AMODE] = 0;
     song.g[G_BPM] = 92;
     gtr_set[GS_ON] = 1;
     render(CTL * 8u);
@@ -83,7 +83,7 @@ int main(int argc, char **argv)
     bad += done("BALLAD");
     gtr_set[GS_DAMP] = 0;
     {
-        static const uint8_t R[4] = {16, 9, 14, 7}, TY[4] = {2, 2, 2, 4};   /* Am7 Dm7 G7 Cmaj7 */
+        static const uint8_t R[4] = {16, 9, 14, 7}, TY[4] = {2, 2, 2, 2};   /* Am7 Dm7 G7 Cmaj7 */
         static const uint8_t TY2[4] = {2, 2, 2, 4};
         (void)TY2;
         section(dir, 5, "FUNK"); gtr_set[GS_PAT] = 6;
@@ -101,17 +101,27 @@ int main(int argc, char **argv)
         bad += done("ROCK");
     }
     for (uint32_t v = 0; v < 2u; v++) {               /* LOTO, LOTO 2: F# major over a capo at 2, two bars of 6/8 each */
-        static const uint8_t R[4] = {18, 8, 13, 8};   /* Bmaj7 (M7 held) C# F# C# */
+        static const uint8_t R[4] = {18, 8, 13, 8};   /* Bmaj7 (7 held) C# F# C# */
         song.g[G_BPM] = 130; T->p[P_ROOT] = 6;
         gtr_set[GS_SHAPE] = 0; gtr_set[GS_CAPO] = 2; gtr_set[GS_PAT] = (int16_t)(11u + v);
         section(dir, 7u + v, v ? "LOTO_2" : "LOTO");
         for (b = 0; b < 8u; b++) {
-            if (b % 4u == 0u) key_down(4);
+            if (b % 4u == 0u) key_down(2);
             key_down(R[b % 4u]); render(beat() * 6u - CTL * 2u); key_up(R[b % 4u]);
-            if (b % 4u == 0u) key_up(4);
+            if (b % 4u == 0u) key_up(2);
             render(CTL * 2u);
         }
         render(beat()); bad += done(v ? "LOTO 2" : "LOTO");
+    }
+    for (uint32_t v = 0; v < NELEM(GT_HAND); v++) {   /* the R&B ones, each with its hand: IV iii vi ii */
+        static const uint8_t R[4] = {12, 11, 16, 9}, H[5] = {GS_SHAPE, GS_SPEED, GS_STROKE, GS_DAMP, GS_COLOR};
+        uint32_t q = str_len(GT_PAT[GT_SOUL + v]) == 12u ? 3u : 4u;
+        song.g[G_BPM] = 72; T->p[P_ROOT] = 0; gtr_set[GS_CAPO] = 0;
+        for (b = 0; b < 5u; b++) gtr_set[H[b]] = GT_HAND[v][b];
+        gtr_set[GS_PAT] = (int16_t)(GT_SOUL + v);
+        section(dir, 9u + v, N_GPAT[GT_SOUL + v]);
+        for (b = 0; b < 4u; b++) { key_down(R[b]); render(beat() * q - CTL * 2u); key_up(R[b]); render(CTL * 2u); }
+        render(beat()); bad += done(N_GPAT[GT_SOUL + v]);
     }
     section(dir, 0, 0);
     printf("%s\n", bad ? "STRUM DEMO FAILED" : "strum demo: all sections ok");

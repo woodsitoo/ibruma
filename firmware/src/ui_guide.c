@@ -124,6 +124,20 @@ static uint32_t gd_keys_scale(uint32_t m)
 }
 static uint32_t gd_keys(const track_t *t, int32_t root, uint32_t m)
 {
+    if (gt_on(t)) {                                      /* STRUM's own (guitar.c): the fewest that make it */
+        uint32_t s, best = 0, few = 9, c, i;
+        for (s = 0; s < 128u; s++) {
+            int32_t q = root < 0 ? 60 : root, iv[CHORD_MAX + 1u];
+            uint32_t have = 0, n;
+            if ((s >> GTK_BAR) & 1u) continue;
+            for (c = 0, i = 0; i < 7u; i++) c += (s >> i) & 1u;
+            if (c >= few || (root < 0 && !((s >> GTK_MIN | s >> GTK_MAJ) & 1u) && (m & 0x018u))) continue;
+            n = gt_tones(t, s, &q, iv);
+            for (i = 0; i < n; i++) have |= 1u << ((uint32_t)iv[i] % 12u);
+            if (have == m && q == (root < 0 ? 60 : root)) best = s, few = c;
+        }
+        return best;
+    }
     if (t->p[P_CHRD] == CH_SCALE && (root < 0 || gd_in_scale(t, (uint32_t)root % 12u, m)))
         return gd_keys_scale(m);                         /* (outside the scale: SCALE+ / KEYS, below) */
     {

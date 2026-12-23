@@ -92,7 +92,8 @@ int main(void)
     sig_set(SIG_44);
 
     /* the chord keys choose in every mode (F3..B3: 6 DIM m7 MIN M7 MAJ 9), held before the root or pressed after it */
-    keys_plain(); song.sel = 0; t = &trk[0]; t->p[P_SCALE] = 1; t->p[P_ROOT] = 0; ok = okl = 1;
+    keys_plain(); song.sel = 0; t = &trk[0];
+    gtr_set[GS_COLOR] = GQ_TRIAD; t->p[P_SCALE] = 1; t->p[P_ROOT] = 0; ok = okl = 1;
     for (i = CH_DIA3; i <= CH_BORROW; i++) {
         if (i == CH_AUTO || i == CH_MELODY || i == CH_SCALE) continue;   /* (AUTO: its own; SCALE: its own seven) */
         t->p[P_CHRD] = (int16_t)i; blocks(20);
@@ -114,7 +115,6 @@ int main(void)
     gtr_set[GS_ON] = 1; blocks(4); key_up(7); blocks(9);
     bad += check("STRUM on: CHORD off on every track, nothing left sounding", gtr_set[GS_ON] && !chrd_any() && gated(t, 0, 0, 0, 0));
     song.sel = 1; t = &trk[1];
-    bad += check("  its chords as SCALE had them", gt_mode[1] == CH_SCALE);
     t->p[P_CHRD] = CH_DIA3; blocks(4);
     bad += check("CHORD on: STRUM off", !gtr_set[GS_ON] && t->p[P_CHRD] == CH_DIA3);
     t->p[P_CHRD] = 0; blocks(4);

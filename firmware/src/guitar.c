@@ -3,7 +3,11 @@
 /* SCL > STRUM (BRÜMA): the keyboard as a guitar. Included by seq.c after the chord keys; runs in the audio ISR with
  * the rest of the note input. A device setting (params.c gtr_set), on any track that is not a kit.
  *
- *   keys  F3..B3   the chord's type, as CHRD KEYS (or the track's SCALE / SCALE+ keys when it is in those)
+ *   keys  F3..B3   the chord (gt_tones), its own, not CHORD's: the black ones what it is, F#3 BAR (a barre, held; an open
+ *                  shape when SHAPE is BARRE), G#3 MIN, A#3 MAJ, the two DIM; the white ones what it has, F3 ADD (9),
+ *                  G3 7, A3 9, B3 SUS (sus4, with ADD sus2). None held: the
+ *                  scale's own chord on the root, as COLOR has it (7TH, 9TH, ADD9, SUS2, TRIAD). 7 and 9 take
+ *                  the scale's seventh, with MIN or MAJ held the minor one (so MAJ + 7 is a dominant)
  *         C4..B4   the chord's root: pressed, the hand frets the chord and strikes it (or the pattern starts)
  *         C5..F5   the six strings, low E to high E: each one plucked alone (fingerpicking, a melody on the chord)
  *
@@ -50,6 +54,21 @@ static const char *const GT_PAT[] = {
      * eighths 1 3 4 6 (down, down, up, up), 1 and 4 the accents, the pickup into the first bar a little stronger */
     "D...d.A...u.D...d.A...U.",                       /* LOTO: strummed */
     "+...3.&...3.+...3.&.2.3.",                       /* LOTO 2: the same, picked */
+    /* hertzzz's own, for slow, soft R&B: the thumb and the fingers together, the hand slapped back on the strings on two
+     * and four, room between. Two bars where there are thirty-two */
+    "*.....C.x..b..c.",                               /* SILK: the chord, its answer late, the slap */
+    "B..3.5..b.4..3.c",                               /* DUSK: the thumb and rolling fingers */
+    "D..uX.u..dU.X..u",                               /* VELVET: a lazy strum, ghosts between */
+    "*.........c.....b.....C.x...u...",               /* HAZE: hardly there */
+    "B.4.3.5.b.5.3.4.",                               /* GLASS: eighths, high and even */
+    "*..c..C.x..c..b.*..c.C..x.c...u.",               /* LOWLITE: chords off the beat */
+    "*...C.x...c.",                                   /* AMBER: a slow 6/8 (or 3/4) */
+    "B.C.b.C.x.c.b.3.",                               /* TIDE: thumb, chord, thumb, chord */
+};
+/* the hand each of those wants, set with it when it is picked (ui_input.c): SHAPE SPEED STROKE DAMP COLOR */
+static const uint8_t GT_HAND[8][5] = {
+    {4, 5, 0, 0, GQ_7}, {0, 0, 0, 1, GQ_9}, {3, 5, 2, 0, GQ_9}, {0, 6, 0, 1, GQ_ADD9},
+    {0, 1, 0, 1, GQ_ADD9}, {4, 4, 0, 0, GQ_9}, {0, 5, 0, 1, GQ_7}, {3, 0, 0, 0, GQ_7},
 };
 enum { GK_ALL, GK_TOP4, GK_TOP3, GK_LOW3 };
 enum { GG_RING, GG_MUTE, GG_SHORT, GG_PALM };
@@ -70,18 +89,13 @@ static struct {
 } gt;
 static uint32_t kb_gtr;                               /* the keys the guitar took (their release is its) */
 
-/* CHORD or STRUM, one at a time (gt_one): the last one turned on turns the other off. STRUM's chords go on as the
- * track's CHORD had them when it was KEYS, SCALE or SCALE+ (gt_mode; 0: KEYS) */
-static uint8_t gt_mode[NTRK], gt_was;
+/* CHORD or STRUM, one at a time (gt_one): the last one turned on turns the other off */
+static uint8_t gt_was;
 static void gt_one(void)
 {
     uint32_t k, any = 0;
     if (gtr_set[GS_ON] && !gt_was)
-        for (k = 0; k < NTRK; k++) {
-            int32_t c = trk[k].p[P_CHRD];
-            gt_mode[k] = c == CH_KEYS || c == CH_SCALE || c == CH_BORROW ? (uint8_t)c : 0u;
-            trk[k].p[P_CHRD] = CH_OFF;
-        }
+        for (k = 0; k < NTRK; k++) trk[k].p[P_CHRD] = CH_OFF;
     else if (gtr_set[GS_ON]) {
         for (k = 0; k < NTRK; k++) any |= trk[k].p[P_CHRD] != CH_OFF;
         if (any) gtr_set[GS_ON] = 0;
@@ -165,13 +179,46 @@ static void gt_open_strings(void)                     /* no chord: the strings o
     gt.gen++;
 }
 
+enum { GTK_ADD, GTK_BAR, GTK_7, GTK_MIN, GTK_9, GTK_MAJ, GTK_SUS };             /* F3..B3 */
+/* the tones over *root (ascending, iv[0] = 0) of the chord the keys sel choose -> their number, 4 at most (the fifth goes
+ * first); no MIN, MAJ held: *root moved onto the scale (chord_dia_tones) */
+static uint32_t gt_tones(const track_t *t, uint32_t sel, int32_t *root, int32_t *iv)
+{
+#define ON(k) ((sel >> (k)) & 1u)
+    static const uint8_t BASE[GQ_N] = {1u << GTK_7, 1u << GTK_9, 1u << GTK_ADD, 1u << GTK_ADD | 1u << GTK_SUS, 0};
+    uint32_t color = (uint32_t)gtr_set[GS_COLOR] % GQ_N, whites = sel & (1u << GTK_ADD | 1u << GTK_7 | 1u << GTK_9 | 1u << GTK_SUS);
+    if (!whites) sel |= BASE[color];                    /* COLOR: what the root alone has */
+    uint32_t mi = ON(GTK_MIN), ma = ON(GTK_MAJ), add = ON(GTK_ADD), nine = ON(GTK_9), sus = ON(GTK_SUS), n = 0, i, j;
+    int32_t d[CHORD_MAX + 1u], q = *root, third, fifth, sev = 10, tone[6];
+    if (chord_dia_tones(t, CH_DIA7, &q, d) == 4u && !mi && !ma) sev = d[3];
+    if (mi || ma) { third = mi ? 3 : 4; fifth = mi && ma ? 6 : 7; }
+    else {
+        q = *root;
+        j = chord_dia_tones(t, CH_DIA3, &q, d);
+        *root = q;
+        third = j > 1u ? d[1] : 4;
+        fifth = j > 2u ? d[2] : 7;
+    }
+    if (ON(GTK_7) && whites && color <= GQ_9) sev = 10;    /* (it is there already: the minor one, a dominant) */
+    if (sus) { third = add ? 2 : 5; fifth = 7; add = 0; }
+    tone[n++] = 0;
+    tone[n++] = third;
+    if (ON(GTK_7) || nine) tone[n++] = sev;
+    if (nine || add) tone[n++] = 14;
+    if (n < CHORD_MAX) tone[n++] = fifth;
+#undef ON
+    for (i = 1; i < n; i++)
+        for (j = i; j > 0 && tone[j - 1u] > tone[j]; j--) { int32_t x = tone[j]; tone[j] = tone[j - 1u]; tone[j - 1u] = x; }
+    for (i = 0, j = 0; i < n; i++) if (!j || tone[i] != iv[j - 1u]) iv[j++] = tone[i];
+    return j;
+}
 /* the chord on root (a MIDI note) fretted as a hand would, for the shape (SHAPE): gt.fret, gt.root, gt.mask */
 static __attribute__((noinline)) void gt_shape(const track_t *t, int32_t root)
 {
     int32_t iv[CHORD_MAX + 1u], r = root, best = -100000, open[GT_NS];
-    uint32_t mode = gt_mode[trk_index(t)] ? gt_mode[trk_index(t)] : (uint32_t)CH_KEYS;
-    uint32_t n = chord_keys_tones_m(t, mode, &r, iv), shape = (uint32_t)gtr_set[GS_SHAPE] % 5u, i, s, b, p;
+    uint32_t n = gt_tones(t, chord_sel, &r, iv), shape = (uint32_t)gtr_set[GS_SHAPE] % 5u, i, s, b, p;
     uint32_t pcs = 0, need, rpc;
+    if ((chord_sel >> GTK_BAR) & 1u) shape = shape == GH_BARRE ? GH_OPEN : GH_BARRE;
     int8_t f[GT_NS], bf[GT_NS];
     for (i = 0; i < n; i++) pcs |= 1u << (uint32_t)(((iv[i] % 12) + 12) % 12);
     pcs |= 1u;
@@ -340,6 +387,12 @@ static void gt_pick1(uint32_t s, uint32_t v)
     if (s >= GT_NS) return;
     gt_push(0, s, v, GG_RING);
 }
+static void gt_pinch(uint32_t v)                      /* the fingers on the three highest strings, nearly together */
+{
+    uint8_t l[GT_NS];
+    uint32_t n = gt_strings(GK_TOP3, l), i;
+    for (i = 0; i < n; i++) gt_push(human_units(4u * i), l[i], v - 4u * (n - 1u - i), GG_RING);
+}
 static const char *gt_pat(void) { return GT_PAT[(uint32_t)gtr_set[GS_PAT] % NELEM(GT_PAT)]; }
 static uint32_t gt_pat_len(void) { return gt_pat() ? str_len(gt_pat()) : 16u; }
 static void gt_pat_step(int press)                    /* press: the chord just pressed, always heard */
@@ -358,6 +411,10 @@ static void gt_pat_step(int press)                    /* press: the chord just p
     case 'X': gt_strum(0, GK_ALL, 48, GG_MUTE); break;
     case 'P': gt_strum(0, GK_LOW3, 100, GG_PALM); break;
     case 'k': gt_strum(1, GK_TOP3, 88, GG_SHORT); break;
+    case 'x': gt_strum(0, GK_ALL, 34, GG_MUTE); break;
+    case '*': gt_pick1(gt_bass(0), 98); gt_pinch(84); break;
+    case 'C': gt_pinch(88); break;
+    case 'c': gt_pinch(62); break;
     case 'B': gt_pick1(gt_bass(0), 100); break;
     case 'b': gt_pick1(gt_bass(1), 92); break;
     case '+': gt_pick1(gt_bass(0), 100); gt_pick1(gt_near(5), 84); break;
@@ -376,7 +433,7 @@ static void gt_pat_start(void)
     uint32_t frac = beat_pos % GT_STEP;
     gt.run = 1;
     gt_in = song.playing ? (uint8_t)((bar_pos + GT_STEP / 2u) / GT_STEP % (sig_bar_units() / GT_STEP)) : 0u;
-    gt.step = song.playing && (gt_pat_len() == 16u || song_sig != SIG_44) ? (uint8_t)(gt_in % gt_pat_len()) : 0u;
+    gt.step = song.playing && (gt_pat_len() % 16u == 0u || song_sig != SIG_44) ? (uint8_t)(gt_in % gt_pat_len()) : 0u;
     gt.pos = frac < GT_STEP / 2u ? (int32_t)frac : (int32_t)frac - (int32_t)GT_STEP;
     gt_pat_step(1);
 }

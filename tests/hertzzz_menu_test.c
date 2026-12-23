@@ -36,7 +36,7 @@ int main(void)
     turn(EN_K1, 1); events_block(CTL);
     bad += check("  a detent: CHORD in SCALE, its five rows", t->p[P_CHRD] == CH_SCALE && !gtr_set[GS_ON] && list_n(list_on()) == 6u);
     turn(EN_K1, 1); events_block(CTL);
-    bad += check("  another: STRUM alone, in that scale, its seven", !t->p[P_CHRD] && gtr_set[GS_ON] && gt_mode[0] == CH_SCALE && list_n(list_on()) == 8u);
+    bad += check("  another: STRUM alone, its eight", !t->p[P_CHRD] && gtr_set[GS_ON] && list_n(list_on()) == 9u);
     turn(EN_K1, -1); events_block(CTL); ok = t->p[P_CHRD] == CH_SCALE && !gtr_set[GS_ON];
     turn(EN_K1, -1); events_block(CTL);
     bad += check("  and back: CHORD, NOTES", ok && !t->p[P_CHRD] && !gtr_set[GS_ON]);

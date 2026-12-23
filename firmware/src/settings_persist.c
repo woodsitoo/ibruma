@@ -91,7 +91,8 @@ static int settings_import(persist_t *p, int n)
         gtr_unpack(p->ext.lights >> 10);                /* (BRÜMA: bits 10..31 SCL > STRUM) */
     }
     {
-        uint32_t hz = p->ext.spare[1] & 0xFFFFu;
+        uint32_t hz = p->ext.spare[1] & 0x1FFu;          /* (bits 9..15: STRUM's last five, gtr_more) */
+        gtr_more_take((p->ext.spare[1] & 0xFFFF0000u) == A4_TAG ? (p->ext.spare[1] >> 9) & 127u : 0u);
         tuning_a4 = (int16_t)((p->ext.spare[1] & 0xFFFF0000u) == A4_TAG && hz >= A4_MIN && hz <= A4_MAX
                              ? hz : A4_DEFAULT);
     }
@@ -197,7 +198,7 @@ static void settings_export(persist_t *p)
     p->ext.boot = settings_boot;
     p->ext.drumch = settings_drumch == 10u ? 0u : !settings_drumch ? 17u : settings_drumch;
     p->ext.lights = (settings_lights == LIGHTS_MID ? 0u : settings_lights + 1u) | (uint32_t)(note_accid % ACC_N) << 8 | gtr_pack() << 10;
-    p->ext.spare[1] = tuning_a4 == A4_DEFAULT ? 0u : A4_TAG | (uint32_t)tuning_a4;
+    p->ext.spare[1] = tuning_a4 == A4_DEFAULT && !gtr_more() ? 0u : A4_TAG | (uint32_t)tuning_a4 | gtr_more() << 9;
     memcpy(p->ext.glo, settings_glo, sizeof settings_glo);
     {
         uint8_t *w = p->favorites.factory[VOICE_PREF_ROW] + VOICE_PREF_BYTE;

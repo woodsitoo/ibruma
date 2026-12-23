@@ -45,7 +45,7 @@ int main(void)
     int bad = 0;
     track_t *t;
     uint32_t i, j, first[6], seen = 0, order_ok = 1, hits;
-    ui_power_on(); events_block(CTL);
+    ui_power_on(); gtr_set[GS_COLOR] = GQ_TRIAD; events_block(CTL);
     song.sel = 0; t = &trk[0];
     t->p[P_CHRD] = CH_OFF; t->p[P_SCALE] = 1; t->p[P_ROOT] = 0; t->p[P_AMODE] = 0; t->p[P_CHOLD] = 0;
     for (i = 0; i < NPAGES && !str_eq(PAGES[i].title, "STRUM"); i++) {}
@@ -68,11 +68,27 @@ int main(void)
     bad += check("F: the barre 133211", chord(12, "133211"));
     bad += check("G: 320003", chord(14, "320003"));
     bad += check("A: Am x02210", chord(16, "x02210"));
-    key_down(1); bad += check("DIM held on D: Ddim xx0131", chord(9, "xx0131")); key_up(1);
+    key_down(3); key_down(5); bad += check("MIN + MAJ held on D: Ddim xx0131", chord(9, "xx0131")); key_up(3); key_up(5);
+    key_down(1); bad += check("BAR held on C: the barre x35553", chord(7, "x35553")); key_up(1);
+    {   /* the keys -> the chord's tones, on C, G, D in C major */
+        static const struct { uint8_t sel, root; uint16_t m; const char *n; } G[] = {
+            {1u << GTK_ADD, 60, 0x095, "Cadd9"}, {1u << GTK_7, 60, 0x891, "Cmaj7"}, {1u << GTK_MAJ | 1u << GTK_7, 60, 0x491, "C7"}, {1u << GTK_9, 60, 0x815, "Cmaj9"},
+            {1u << GTK_SUS, 60, 0x0A1, "Csus4"}, {1u << GTK_SUS | 1u << GTK_ADD, 60, 0x085, "Csus2"}, {1u << GTK_7, 67, 0x491, "G7"}, {1u << GTK_9, 67, 0x415, "G9"},
+            {1u << GTK_7 | 1u << GTK_SUS, 67, 0x4A1, "G7sus4"}, {1u << GTK_7, 62, 0x489, "Dm7"}, {1u << GTK_ADD, 62, 0x08D, "Dmadd9"}, {1u << GTK_MIN, 60, 0x089, "Cm"},
+            {1u << GTK_MIN | 1u << GTK_9, 60, 0x40D, "Cm9"}, {1u << GTK_MIN | 1u << GTK_MAJ | 1u << GTK_7, 60, 0x449, "Cm7b5"}, {1u << GTK_MAJ, 61, 0x091, "C#"}};
+        uint32_t gi, gj, gn, gm, good = 1; int32_t gr, gv[CHORD_MAX + 1u]; char nm[16];
+        for (gi = 0; gi < NELEM(G); gi++) {
+            gr = G[gi].root; gn = gt_tones(t, G[gi].sel, &gr, gv);
+            for (gm = 0, gj = 0; gj < gn; gj++) gm |= 1u << ((uint32_t)gv[gj] % 12u);
+            chord_name(nm, (uint32_t)gr, gm);
+            if (gm != G[gi].m || !str_eq(nm, G[gi].n)) { printf("  %s: got %03x %s\n", G[gi].n, gm, nm); good = 0; }
+        }
+        bad += check("ADD 7 9 SUS, BAR MIN MAJ: the chords they make, named", good);
+    }
     key_down(3); bad += check("MIN held on E: Em 022000", chord(11, "022000")); key_up(3);
-    key_down(4); bad += check("M7 held on C: Cmaj7 x32000", chord(7, "x32000")); key_up(4);
-    key_down(2); bad += check("m7 held on A: Am7 x02010", chord(16, "x02010")); key_up(2);
-    key_down(5); key_down(2); bad += check("MAJ + m7 on G: G7 320001", chord(14, "320001")); key_up(5); key_up(2);
+    key_down(2); bad += check("7 held on C: Cmaj7 x32000", chord(7, "x32000")); key_up(2);
+    key_down(2); bad += check("7 held on A: Am7 x02010", chord(16, "x02010")); key_up(2);
+    key_down(5); key_down(2); bad += check("MAJ + 7 on G: G7 320001", chord(14, "320001")); key_up(5); key_up(2);
     key_down(5); bad += check("MAJ on D: D xx0232", chord(9, "xx0232")); key_up(5);
     key_down(5); bad += check("MAJ on E: E 022100", chord(11, "022100")); key_up(5);
 
@@ -174,10 +190,10 @@ int main(void)
 
     /* the type under a held root: a hammer-on */
     key_down(7); blocks(100);
-    key_down(4); blocks(20);
-    bad += check("C held, M7 pressed: Cmaj7 at once (x32000), the B string sounding B3",
+    key_down(2); blocks(20);
+    bad += check("C held, 7 pressed: Cmaj7 at once (x32000), the B string sounding B3",
                  shape_is("x32000") && gt.snd[4] == 59u && ngated(t) == 5u);
-    key_up(4); key_up(7); blocks(4);
+    key_up(2); key_up(7); blocks(4);
 
     /* the shapes, the tunings, the capo */
     gtr_set[GS_SHAPE] = 1; bad += check("SHAPE BARRE: C at the 3rd fret, x35553", chord(7, "x35553"));
@@ -195,11 +211,32 @@ int main(void)
     gtr_set[GS_CAPO] = 0;
 
     /* the settings: kept in the device's word, back as they were */
-    gtr_set[GS_TUNE] = 3; gtr_set[GS_CAPO] = 7; gtr_set[GS_PAT] = 9; gtr_set[GS_SPEED] = 4; gtr_set[GS_DAMP] = 2;
+    gtr_set[GS_TUNE] = 3; gtr_set[GS_CAPO] = 7; gtr_set[GS_PAT] = 19; gtr_set[GS_SPEED] = 4; gtr_set[GS_DAMP] = 2; gtr_set[GS_COLOR] = GQ_SUS2;
     {
-        uint32_t w = gtr_pack(); int16_t keep[GS_N]; memcpy(keep, gtr_set, sizeof keep);
-        memset(gtr_set, 0, sizeof gtr_set); gtr_unpack(w);
-        bad += check("the settings packed in 22 bits and back", !memcmp(keep, gtr_set, sizeof keep) && w < (1u << 22));
+        uint32_t w = gtr_pack(), more = gtr_more(); int16_t keep[GS_N]; memcpy(keep, gtr_set, sizeof keep);
+        memset(gtr_set, 0, sizeof gtr_set); gtr_unpack(w); gtr_more_take(more);
+        bad += check("the settings packed in 22 bits and five, and back", !memcmp(keep, gtr_set, sizeof keep) && w < (1u << 22) && more < 32u);
+        gtr_unpack(9u << 11 | 1u); gtr_more_take(0);
+        bad += check("  a word from before: its pattern, COLOR 7TH", gtr_set[GS_PAT] == 9 && gtr_set[GS_COLOR] == GQ_7);
+        memset(gtr_set, 0, sizeof gtr_set); gtr_set[GS_ON] = 1;
+    }
+    {   /* COLOR: the root alone, and with keys; the R&B patterns: signs known, whole bars */
+        static const uint16_t W[GQ_N] = {0x891, 0x815, 0x095, 0x085, 0x091};
+        uint32_t c, i, n, m, good = 1; int32_t r, v[CHORD_MAX + 1u];
+        for (c = 0; c < GQ_N; c++) {
+            gtr_set[GS_COLOR] = (int16_t)c; r = 60; n = gt_tones(t, 0, &r, v);
+            for (m = 0, i = 0; i < n; i++) m |= 1u << ((uint32_t)v[i] % 12u);
+            good &= m == W[c];
+        }
+        bad += check("COLOR on C: Cmaj7, Cmaj9, Cadd9, Csus2, C", good);
+        gtr_set[GS_COLOR] = GQ_7; r = 60; n = gt_tones(t, 1u << GTK_7, &r, v);
+        bad += check("  7TH and the 7 key: C7", n == 4u && v[3] == 10);
+        for (good = 1, c = GT_SOUL; c <= (uint32_t)GS_MAX[GS_PAT]; c++) {
+            uint32_t l = str_len(GT_PAT[c]);
+            good &= l == 16u || l == 32u || l == 12u;
+            for (i = 0; i < l; i++) good &= str_len(".DdAUuXxPkBb+&*Cc345") > 0u && strchr(".DdAUuXxPkBb+&*Cc345", GT_PAT[c][i]) != 0;
+        }
+        bad += check("the R&B patterns: one or two bars, strokes the hand knows", good && NELEM(GT_PAT) == NELEM(N_GPAT) && NELEM(GT_PAT) == (uint32_t)GS_MAX[GS_PAT] + 1u && NELEM(GT_HAND) == NELEM(GT_PAT) - GT_SOUL);
     }
     gtr_set[GS_ON] = 0; blocks(4);
     bad += check("STRUM off: nothing left sounding", ngated(t) == 0u);

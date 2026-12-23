@@ -38,8 +38,15 @@ What hertzzz adds (SCL > PLAY, CHORD):
   (`keys_plain`: CHORD, STRUM and HOLD start OFF whatever the settings, the BOOT project or the template hold).
 - **The chord keys choose in every mode** of CHORD but AUTO (`chord_mode_sel`): none held, DIA3 .. POW play their own
   chord; a type held replaces it, a seventh its seventh, 6 and 9 add.
-- **CHORD or STRUM, one at a time** (`gt_one`): turning one on turns the other off. STRUM keeps the scale of KEYS, SCALE
-  or SCALE+ if CHORD was in one of them.
+- **CHORD or STRUM, one at a time** (`gt_one`): turning one on turns the other off.
+- **STRUM for R&B**: COLOR, what a root alone plays (7TH, the default, 9TH, ADD9, SUS2, TRIAD), and eight patterns of
+  our own, SILK DUSK VELVET HAZE GLASS LOWLITE AMBER (6/8) TIDE: the thumb and the fingers pinched together, slaps on two
+  and four, room between. Picking one sets SHAPE SPEED STROKE DAMP COLOR to its hand (`GT_HAND`); the knobs still change
+  them, and leaving these patterns brings back what was set before.
+- **STRUM's own chord keys** (`gt_tones`; CHORD keeps its own): the black ones what the chord is, F#3 BAR (a barre while
+  held), G#3 MIN, A#3 MAJ, both DIM; the white ones what it has, F3 ADD (add9), G3 7, A3 9, B3 SUS (sus4; with ADD
+  sus2). None held: the scale's triad. 7 and 9 take the scale's seventh; with MIN or MAJ, the minor one (MAJ + 7 a
+  dominant). The view shows the seven along its foot while one is held and before the first chord.
 - **Time signature** (GLO > TEMPO KNOB 4, TIME; `meter.c`): 2/4 to 7/4, 5/8, 6/8, 7/8, 9/8, 12/8. The metronome, the
   count-in, STRUM's patterns, CAPTURE and the song's bars follow it, and patterns of whole bars change length with it.
   Saved with the project. MIDI clock carries no signature: a DAW keeps its own.

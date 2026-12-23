@@ -547,7 +547,7 @@ static uint32_t mol_triad(uint32_t mask, uint32_t pc)      /* the triad a scale 
     for (p = 1; p < 12u && n < 4u; p++) if ((mask >> ((pc + p) % 12u)) & 1u && !(++n & 1u)) m |= 1u << p;
     return m;
 }
-static void mol_next(const track_t *t, uint32_t root, uint32_t m)
+static void mol_next(const track_t *t, uint32_t root, uint32_t m, int sev)     /* sev: with their sevenths */
 {
     uint32_t i, j, count, nx, mask = scale_mask(t), key = (uint32_t)t->p[P_ROOT];
     int32_t d = bv_degree(t, root, &count);
@@ -567,9 +567,11 @@ static void mol_next(const track_t *t, uint32_t root, uint32_t m)
         for (j = 0; j < o; j++) {
             uint32_t p, c = 0;
             for (p = 0; p < 12u; p++) if (((mask >> p) & 1u) && c++ == ord[j]) break;
-            chord_name(nm[j], key + p, mol_triad(mask, p));
+            c = mol_triad(mask, p);
+            if (sev) c |= (mask >> ((p + 10u) % 12u)) & 1u ? 0x400u : 0x800u;
+            chord_name(nm[j], key + p, c);
             mol_chord_low(nm[j]);
-            w[j] = text_w(TY_TX, nm[j]) + 20;
+            w[j] = text_w(sev ? TY_LB : TY_TX, nm[j]) + 20;
             if (w[j] < 38) w[j] = 38;
             sum += w[j];
         }
@@ -579,7 +581,7 @@ static void mol_next(const track_t *t, uint32_t root, uint32_t m)
             uint16_t c = j ? T_TEXT : mol_col(0);
             mol_pill(x - 3, x + w[j] + 3, 191, 34, T_BG);
             mol_pill(x, x + w[j], 191, 30, c);
-            mol_text_c(x + w[j] / 2, 191, TY_TX, nm[j], j ? T_BG : mol_on(c));
+            mol_text_c(x + w[j] / 2, 191, sev ? TY_LB : TY_TX, nm[j], j ? T_BG : mol_on(c));
         }
     }
 }
@@ -651,7 +653,7 @@ static void mol_chord(const track_t *t, int32_t h, uint16_t bg)
     cv_over = 0;
     if (!m) return;
     mol_icon(bv_kind(m), 217, 22, 32, mol_col(0), bg);  /* what it feels like */
-    mol_next(t, root, m);
+    mol_next(t, root, m, 0);
 }
 
 /* ----------------------------------------------------------- STRUM --- */
@@ -660,7 +662,7 @@ static void mol_chord(const track_t *t, int32_t h, uint16_t bg)
 static void mol_sign(char c, int32_t x, int32_t y, int32_t h, uint16_t col, uint16_t bg)
 {
     int32_t up = c == 'U' || c == 'u' || c == 'A' || c == 'k' ? -1 : 1, i, w = h * 5, a = h * 7 / 10;
-    if (c == 'X') {
+    if (c == 'X' || c == 'x') {
         mol_bar(x - a, y - a, x + a, y + a, w, col);
         mol_bar(x - a, y + a, x + a, y - a, w, col);
         return;
@@ -675,9 +677,30 @@ static void mol_sign(char c, int32_t x, int32_t y, int32_t h, uint16_t col, uint
         return;
     }
     {
-        uint32_t on = c == 'B' ? 1u : c == 'b' ? 4u : c == '+' ? 33u : c == '&' ? 20u : 1u << ((uint32_t)(c - '0') % 6u);
+        uint32_t on = c == 'B' ? 1u : c == 'b' ? 4u : c == '+' ? 33u : c == '&' ? 20u : c == '*' ? 57u : c == 'C' || c == 'c' ? 56u : 1u << ((uint32_t)(c - '0') % 6u);
         for (i = 0; i < 6; i++) mol_bar(x - 13 + i * 5, y - h, x - 13 + i * 5, y + h, 20, ux_mix(bg, col, 45));
         for (i = 0; i < 6; i++) if ((on >> i) & 1u) mol_disc(x - 13 + i * 5, y, h > 8 ? 5 : 4, col);
+    }
+}
+/* the seven keys that choose the chord (guitar.c GTK_*), along the foot: before a chord is played and while one is held */
+static void mol_gkeys(void)
+{
+    static const char *const W[4] = {"add", "7", "9", "sus"}, *const B[3] = {"bar", "min", "maj"};
+    static const uint8_t WK[4] = {GTK_ADD, GTK_7, GTK_9, GTK_SUS}, BK[3] = {GTK_BAR, GTK_MIN, GTK_MAJ};
+    int32_t i;
+    cv_rect(0, 148, 240, 60, T_BG);
+    for (i = 0; i < 4; i++) {
+        int on = (chord_sel >> WK[i]) & 1u;
+        uint16_t c = on ? mol_col(0) : T_TEXT;
+        cv_rect(i * 60 + 2, 152, 56, 56, c);
+        mol_text_c(i * 60 + 30, 196, TY_TX, W[i], on ? mol_on(c) : T_BG);
+    }
+    for (i = 0; i < 3; i++) {
+        int on = (chord_sel >> BK[i]) & 1u;
+        uint16_t c = on ? mol_col(0) : ux_mix(T_BG, T_TEXT, 17);
+        cv_rect(i * 60 + 35, 148, 50, 34, T_BG);
+        cv_rect(i * 60 + 38, 148, 44, 31, c);
+        mol_text_c(i * 60 + 60, 163, TY_LB, B[i], on ? mol_on(c) : T_TEXT);
     }
 }
 static void mol_guitar(void)                           /* 240 x 208 */
@@ -730,11 +753,13 @@ static void mol_guitar(void)                           /* 240 x 208 */
         cv_over = 1;
         cv_text_on(6, f == TY_HR ? -7 : 6, f, b, T_TEXT, T_BG);
         cv_over = 0;
-        if (gt.mask) mol_next(TSEL, gt.root, gt.mask);
+        if ((kb_csel & 127u) || !gt.mask) mol_gkeys();
+        else mol_next(TSEL, gt.root, gt.mask, gtr_set[GS_COLOR] <= GQ_9);
     }
     if (!p) {                                          /* no pattern: the asterisk, what the chord feels like */
-        mol_asterisk(gt.mask ? 46 : 58, 112, 42, mol_col(0), T_BG, &mol_face);
-        if (gt.mask) mol_icon(bv_kind(gt.mask | 1u), 106, 70, 26, mol_col(0), T_BG);
+        int keys = (kb_csel & 127u) || !gt.mask;
+        mol_asterisk(gt.mask ? 46 : 58, keys ? 100 : 112, keys ? 36 : 42, mol_col(0), T_BG, &mol_face);
+        if (gt.mask && base < 2u) mol_icon(bv_kind(gt.mask | 1u), 106, 70, 26, mol_col(0), T_BG);
         return;
     }
     /* the bar the hand is in, a row a beat: its first eighth and the one after (6/8: two rows of three); the one now on
@@ -744,7 +769,7 @@ static void mol_guitar(void)                           /* 240 x 208 */
     for (i = 0; i < n; i++) {
         uint32_t at = first + 2u * i, now = gt.run && gt.step / 2u == at / 2u, col = n == 6u ? 3u : 2u;
         char c = p[at % len] != '.' ? p[at % len] : p[(at + 1u) % len];
-        int big = c == 'D' || c == 'A' || c == 'B' || c == '+' || c == 'P' || c == 'k';
+        int big = c == 'D' || c == 'A' || c == 'B' || c == '+' || c == 'P' || c == 'k' || c == '*' || c == 'C';
         int32_t x = n == 6u ? 22 + (int32_t)(i % col) * 38 : 32 + (int32_t)(i % col) * 48;
         int32_t y = n == 6u ? 80 + (int32_t)(i / col) * 54 : 63 + (int32_t)(i / col) * 32;
         uint16_t bg = now ? mol_col(0) : T_BG;
@@ -755,7 +780,7 @@ static void mol_guitar(void)                           /* 240 x 208 */
 }
 static uint32_t mol_guitar_sig(void)
 {
-    uint32_t h = gt.gen * 2654435761u + gtr_pack() * 40503u + gt.step * 7919u + gt.run * 31u + gt.has, s;
+    uint32_t h = gt.gen * 2654435761u + (gtr_pack() + gtr_more() * 7919u) * 40503u + gt.step * 7919u + gt.run * 31u + gt.has + chord_sel * 104729u, s;
     for (s = 0; s < GT_NS; s++) h = h * 33u + (uint32_t)(gt.snd[s] && fm1_ms - gt.pick_ms[s] < 220u);
     return h;
 }

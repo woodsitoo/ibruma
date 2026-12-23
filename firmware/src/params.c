@@ -79,11 +79,16 @@ static const char *const N_ACC[ACC_N] = {"AUTO", "#", "b"};
 static int16_t note_accid;
 /* SCL > STRUM (BRÜMA, guitar.c): the keyboard as a guitar. Device settings (settings_persist.c, ext.lights' bits
  * 10..31), all 0 by default: ON, the tuning, the capo, the shape, the pattern, the hand's speed, the stroke, the damping */
-enum { GS_ON, GS_TUNE, GS_CAPO, GS_SHAPE, GS_PAT, GS_SPEED, GS_STROKE, GS_DAMP, GS_N };
+enum { GS_ON, GS_TUNE, GS_CAPO, GS_SHAPE, GS_PAT, GS_SPEED, GS_STROKE, GS_DAMP, GS_COLOR, GS_N };
 static const char *const N_GTUNE[] = {"STD", "DROP D", "DADGAD", "OPEN G", "OPEN D", "OPEN E", "-1/2"};
 static const char *const N_GSHAPE[] = {"OPEN", "BARRE", "POWER", "TOP 4", "JAZZ"};
 static const char *const N_GPAT[] = {"OFF", "1/4", "8THS", "POP", "FOLK", "ROCK", "FUNK", "REGGAE", "BALLAD", "TRAVIS",
-                                     "ARPEG", "LOTO", "LOTO 2"};
+                                     "ARPEG", "LOTO", "LOTO 2",
+                                     "SILK", "DUSK", "VELVET", "HAZE", "GLASS", "LOWLITE", "AMBER", "TIDE"};   /* (R&B: guitar.c GT_HAND) */
+#define GT_SOUL 13                                       /* the first of them */
+/* what a root alone plays: the seventh, as R&B has it, the ninth, .. */
+static const char *const N_GCOLOR[] = {"7TH", "9TH", "ADD9", "SUS2", "TRIAD"};
+enum { GQ_7, GQ_9, GQ_ADD9, GQ_SUS2, GQ_TRIAD, GQ_N };
 static const char *const N_GSPEED[] = {"HUMAN", "TIGHT", "FAST", "MED", "SLOW", "LAZY", "HARP"};
 static const char *const N_GDAMP[] = {"LIFT", "RING", "PALM"};
 static int16_t gtr_set[GS_N];
@@ -92,18 +97,29 @@ static const struct { uint8_t n, d; } SIG[] = {{2, 4}, {3, 4}, {4, 4}, {5, 4}, {
 static const char *const N_SIG[] = {"2/4", "3/4", "4/4", "5/4", "6/4", "7/4", "5/8", "6/8", "7/8", "9/8", "12/8"};
 #define SIG_44 2
 static int16_t song_sig = SIG_44, sig_cell;
-static const uint8_t GS_BITS[GS_N] = {1, 3, 4, 3, 4, 3, 2, 2};   /* (22 bits) */
-static const uint8_t GS_MAX[GS_N] = {1, 6, 9, 4, 12, 6, 2, 2};
+static const uint8_t GS_BITS[GS_N] = {1, 3, 4, 3, 4, 3, 2, 2, 0};   /* (22 bits; the pattern's fifth and COLOR: gtr_more) */
+static const uint8_t GS_MAX[GS_N] = {1, 6, 9, 4, 20, 6, 2, 2, GQ_N - 1};
 static uint32_t gtr_pack(void)
 {
     uint32_t w = 0, at = 0, i;
-    for (i = 0; i < GS_N; i++) { w |= (uint32_t)clamp(gtr_set[i], 0, GS_MAX[i]) << at; at += GS_BITS[i]; }
+    for (i = 0; i < GS_COLOR; i++) {
+        w |= ((uint32_t)clamp(gtr_set[i], 0, GS_MAX[i]) & ((1u << GS_BITS[i]) - 1u)) << at;
+        at += GS_BITS[i];
+    }
     return w;
+}
+/* the rest, five bits kept beside A4 (settings_persist.c spare[1]) */
+static uint32_t gtr_more(void) { return (uint32_t)gtr_set[GS_PAT] >> 4 | (uint32_t)gtr_set[GS_COLOR] << 2; }
+static void gtr_more_take(uint32_t w)
+{
+    uint32_t p = (uint32_t)gtr_set[GS_PAT] | (w & 3u) << 4, c = (w >> 2) & 7u;
+    gtr_set[GS_PAT] = (int16_t)(p <= GS_MAX[GS_PAT] ? p : 0u);
+    gtr_set[GS_COLOR] = (int16_t)(c < GQ_N ? c : 0u);
 }
 static void gtr_unpack(uint32_t w)
 {
     uint32_t at = 0, i, v;
-    for (i = 0; i < GS_N; i++) {
+    for (i = 0; i < GS_COLOR; i++) {
         v = (w >> at) & ((1u << GS_BITS[i]) - 1u);
         gtr_set[i] = (int16_t)(v <= GS_MAX[i] ? v : 0u);
         at += GS_BITS[i];
@@ -648,7 +664,7 @@ typedef struct {
     {t " L5-8", FAM_EDIT, SC_CZ1, GR_NONE, {LCZ_EBASE(l, e) + 12, LCZ_EBASE(l, e) + 13, LCZ_EBASE(l, e) + 14, LCZ_EBASE(l, e) + 15}}, \
     {t " POINT", FAM_EDIT, SC_CZ1, GR_NONE, {LCZ_EBASE(l, e) + 16, LCZ_EBASE(l, e) + 17, 0xFF, 0xFF}}
 
-#define G_GTR 0xF5u                                     /* SCL > STRUM: 0xF5..0xFC, gtr_set (the device's) */
+#define G_GTR 0xE8u                                     /* SCL > PLAY, STRUM: 0xE8..0xF0, gtr_set (the device's) */
 #define G_PLAYM 0xF3u
 static int16_t playm_cell;
 static const char *const N_PLAYM[] = {"NOTES", "CHORD", "STRUM"};
@@ -680,6 +696,7 @@ static const page_t PAGES[] = {
     {"CHORD 2", FAM_SCL, SC_TRACK, GR_CHORD, {P_CHOLD, 0xFF, 0xFF, 0xFF}},   /* BRÜMA: HOLD (seq.c kb_held) */
     {"STRUM", FAM_SCL, SC_GLOBAL, GR_CHORD, {G_GTR + GS_ON, G_GTR + GS_TUNE, G_GTR + GS_CAPO, G_GTR + GS_SHAPE}},
     {"STRUM 2", FAM_SCL, SC_GLOBAL, GR_CHORD, {G_GTR + GS_PAT, G_GTR + GS_SPEED, G_GTR + GS_STROKE, G_GTR + GS_DAMP}},
+    {"STRUM 3", FAM_SCL, SC_GLOBAL, GR_CHORD, {G_GTR + GS_COLOR, 0xFF, 0xFF, 0xFF}},
                                                                      /* BRÜMA: the guitar (guitar.c), one list */
     {"MPC", FAM_SCL, SC_TRACK, GR_NONE, {P_MPCDEG, 0xFF, 0xFF, 0xFF}},   /* the degree of each bank's pad 02: a row of SCL's list
                                                                           * (QNT MPC only), not a page of its own */
@@ -928,7 +945,7 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
     if (id >= G_GTR && id < G_GTR + GS_N) {          /* STRUM: the device's (settings) */
         static const param_desc_t gtr[GS_N] = {PE("STRUM", N_ONOFF, 0), PE("TUNE", N_GTUNE, 0), PD("CAPO", F_INT, 0, 9, 0),
             PE("SHAPE", N_GSHAPE, 0), PE("PATRN", N_GPAT, 0), PE("SPEED", N_GSPEED, 0), PE("STROKE", N_STROKE, 0),
-            PE("DAMP", N_GDAMP, 0)};
+            PE("DAMP", N_GDAMP, 0), PE("COLOR", N_GCOLOR, 0)};
         *valp = &gtr_set[id - G_GTR];
         return &gtr[id - G_GTR];
     }
